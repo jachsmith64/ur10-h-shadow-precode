@@ -1,0 +1,92 @@
+[
+  {
+    "mode": "practice",
+    "close_during": false,
+    "duplicate_start_rejected": true,
+    "window_closed_only_after_finally": true,
+    "GUI_heartbeat_count": 135,
+    "max_GUI_heartbeat_gap_ms": 75.46140000340529,
+    "elapsed_s": 4.315705399989383,
+    "result": {
+      "outcome": "completed",
+      "directory": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\ui_runs\\practice\\20261201_124706_46c2476d88",
+      "zip": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\ui_runs\\practice\\packages\\H_CB3_20261201_124706_46c2476d88_standard_SHADOW_completed.zip",
+      "raw_cleanup": {
+        "allowed": true,
+        "removed": [
+          {
+            "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\ui_runs\\practice\\20261201_124706_46c2476d88\\segments\\offline_clip\\frames.raw",
+            "relative_path": "segments/offline_clip/frames.raw",
+            "bytes": 16934400,
+            "status": "exists_at_pack_time"
+          }
+        ],
+        "errors": [],
+        "remaining": [],
+        "reason": "verified completed package"
+      },
+      "run_id": "20261201_124706_46c2476d88",
+      "warnings": []
+    }
+  },
+  {
+    "mode": "replay",
+    "close_during": false,
+    "duplicate_start_rejected": true,
+    "window_closed_only_after_finally": true,
+    "GUI_heartbeat_count": 237,
+    "max_GUI_heartbeat_gap_ms": 80.27509998646565,
+    "elapsed_s": 7.559500699993805,
+    "result": {
+      "outcome": "completed",
+      "directory": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\ui_runs\\replay\\20261201_124712_75368acfab",
+      "zip": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\ui_runs\\replay\\packages\\H_CB3_20261201_124712_75368acfab_standard_REPLAY_completed.zip",
+      "raw_cleanup": {
+        "allowed": true,
+        "removed": [
+          {
+            "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\ui_runs\\replay\\20261201_124712_75368acfab\\segments\\offline_clip\\frames.raw",
+            "relative_path": "segments/offline_clip/frames.raw",
+            "bytes": 1051526784,
+            "status": "exists_at_pack_time"
+          }
+        ],
+        "errors": [],
+        "remaining": [],
+        "reason": "verified completed package"
+      },
+      "run_id": "20261201_124712_75368acfab",
+      "warnings": []
+    }
+  },
+  {
+    "mode": "practice",
+    "close_during": true,
+    "duplicate_start_rejected": true,
+    "window_closed_only_after_finally": true,
+    "GUI_heartbeat_count": 53,
+    "max_GUI_heartbeat_gap_ms": 66.01450000016484,
+    "elapsed_s": 1.708666100006667,
+    "result": {
+      "outcome": "aborted",
+      "directory": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\ui_runs\\practice\\20261201_124721_eb41a92d2f",
+      "zip": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\ui_runs\\practice\\packages\\H_CB3_20261201_124721_eb41a92d2f_gentle_SHADOW_aborted.zip",
+      "raw_cleanup": {
+        "allowed": false,
+        "removed": [],
+        "errors": [],
+        "remaining": [
+          {
+            "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\ui_runs\\practice\\20261201_124721_eb41a92d2f\\segments\\offline_clip\\frames.raw.tmp",
+            "relative_path": "segments/offline_clip/frames.raw.tmp",
+            "bytes": 4233600,
+            "status": "exists_at_pack_time"
+          }
+        ],
+        "reason": "abnormal/incomplete/unverified: retain RAW"
+      },
+      "run_id": "20261201_124721_eb41a92d2f",
+      "warnings": []
+    }
+  }
+]

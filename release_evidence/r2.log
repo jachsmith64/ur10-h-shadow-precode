@@ -1,0 +1,23 @@
+test_01_joint_interface_explicitly_rejected_with_full_signature (test_r2_regression.R2Regression.test_01_joint_interface_explicitly_rejected_with_full_signature) ... ok
+test_02_normal_nominal_and_cleanup (test_r2_regression.R2Regression.test_02_normal_nominal_and_cleanup) ... [机器人] 已请求 stopL 减速停止。
+ok
+test_03_blocked_old_session_rejects_nominal_and_static_then_recovers (test_r2_regression.R2Regression.test_03_blocked_old_session_rejects_nominal_and_static_then_recovers) ... [机器人] 已请求 stopL 减速停止。
+[机器人] 已请求 stopL 减速停止。
+ok
+test_04_abandoned_or_foreign_marker_is_never_stolen (test_r2_regression.R2Regression.test_04_abandoned_or_foreign_marker_is_never_stolen) ... ok
+test_05_each_table_middle_and_tail_loss_retains_three_raw (test_r2_regression.R2Regression.test_05_each_table_middle_and_tail_loss_retains_three_raw) ... [机器人] 已请求 stopL 减速停止。
+[机器人] 已请求 stopL 减速停止。
+[机器人] 已请求 stopL 减速停止。
+[机器人] 已请求 stopL 减速停止。
+ok
+test_06_consumed_result_identity_change_retains_raw (test_r2_regression.R2Regression.test_06_consumed_result_identity_change_retains_raw) ... [机器人] 已请求 stopL 减速停止。
+ok
+test_07_reversal_center_missing_is_lower_bound (test_r2_regression.R2Regression.test_07_reversal_center_missing_is_lower_bound) ... ok
+test_08_complete_reversal_coverage_is_eligible (test_r2_regression.R2Regression.test_08_complete_reversal_coverage_is_eligible) ... ok
+test_09_UI_disables_hardware_start_while_session_pending (test_r2_regression.R2Regression.test_09_UI_disables_hardware_start_while_session_pending) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 23.252s
+
+OK
+Blocked device or network attempts: []

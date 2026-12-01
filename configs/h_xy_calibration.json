@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "calibration_id": "UNCONFIGURED",
+  "valid": false,
+  "kind": "field",
+  "date": "",
+  "camera_serial": "",
+  "placement_id": "",
+  "reference_definition": "new static image reference each run; relative displacement only",
+  "board_inner_corners": [11,8],
+  "square_mm": 3.0,
+  "input_units": "visual_um",
+  "output_units": "base_um",
+  "G_visual_rows_robot_columns": null,
+  "matrix_definition": "[visual_x_um,visual_y_um]^T = G @ [base_X_um,base_Y_um]^T; base = inverse(G) @ visual; image +x right,+y down",
+  "max_condition": 10.0,
+  "validated_known_displacements": [],
+  "note": "Fill field measurements. Empty is not identity. Do not copy historical coefficients. E shift_mm *1000 exactly once before G inverse."
+}

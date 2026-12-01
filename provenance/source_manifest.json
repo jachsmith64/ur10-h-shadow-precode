@@ -1,0 +1,267 @@
+[
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\config.py",
+    "source_sha256": "a336b4cbcceed45ded873000a97832c74998d957f00ce44e47032b9e7004f5cc",
+    "destination": "src/sj_pretest/config.py",
+    "destination_sha256": "a336b4cbcceed45ded873000a97832c74998d957f00ce44e47032b9e7004f5cc",
+    "modified_in_H": false,
+    "bytes_changed_from_source": false,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\acquisition.py",
+    "source_sha256": "7be483383200c6aec82a19b6c900dd5196d6741aac2a564cd48ee95c3dd75f1c",
+    "destination": "src/sj_pretest/acquisition.py",
+    "destination_sha256": "90048fdf8633b10b2e647732f3627d0e3984f53f0c339c50fef5a09f3ab23a17",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true,
+    "V1_reviewed_destination_sha256": "621e1c2ba594c1f001f49fb211de25c2b2ca4a055321c0f5b503057f5d3e4e7f",
+    "R1_modified": true
+  },
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\recorder.py",
+    "source_sha256": "4966e9d848bf289ccb3081635ce32cec86b1c0f953bb4390f0f42c49e7e4ade9",
+    "destination": "src/sj_pretest/recorder.py",
+    "destination_sha256": "ff880fde132edc3d8ef883f0b7ce00cf1abe427da9d0168f1be92d8572ba40fa",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\sources.py",
+    "source_sha256": "888f47b2ef7e8f5f3be6c0a16176e6d19811b2e7b8a7e1f360be7aad93e086a3",
+    "destination": "src/sj_pretest/sources.py",
+    "destination_sha256": "888f47b2ef7e8f5f3be6c0a16176e6d19811b2e7b8a7e1f360be7aad93e086a3",
+    "modified_in_H": false,
+    "bytes_changed_from_source": false,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\robot_joint.py",
+    "source_sha256": "6d1f380fcd8a96fa3f404d4eda1eb613d39ff15f3873774f6cb08e6f51ed7e37",
+    "destination": "src/sj_pretest/robot_joint.py",
+    "destination_sha256": "4b2aff1bf332b56afef49c418a2e5651a4d2e3d076a8b5e036d898ff610bc733",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true,
+    "V1_reviewed_destination_sha256": "6e23ac311f28883f8a554bdfcd941b12581ee8a1da7252886a3ef5b3aa236745",
+    "R1_modified": true
+  },
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\kinematics.py",
+    "source_sha256": "18d2ee602f37e5e7cf74832fa7fe070ab399f9a7be6136072ca8efb0f23463cd",
+    "destination": "src/sj_pretest/kinematics.py",
+    "destination_sha256": "18d2ee602f37e5e7cf74832fa7fe070ab399f9a7be6136072ca8efb0f23463cd",
+    "modified_in_H": false,
+    "bytes_changed_from_source": false,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\workspace_guard.py",
+    "source_sha256": "666508e0eb468e8d5b43502c2d81c38355a3a2f5578e118187ed2aa115772994",
+    "destination": "src/sj_pretest/workspace_guard.py",
+    "destination_sha256": "6d37593b8be01cc6b930d7c28d1197ae35c8e1c7bfc62d9868226c28d30f14fe",
+    "modified_in_H": false,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\path_geometry.py",
+    "source_sha256": "a4a192540547e4fc0a59c9197aaeeacdbbac2eae6f0750ab6020c9aea24e5856",
+    "destination": "src/sj_pretest/path_geometry.py",
+    "destination_sha256": "a4a192540547e4fc0a59c9197aaeeacdbbac2eae6f0750ab6020c9aea24e5856",
+    "modified_in_H": false,
+    "bytes_changed_from_source": false,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\vendor\\camera.py",
+    "source_sha256": "fd5989dedde79d4cf515c0ed2782dd94843e1885a592fb036b01ed9bbf9587e6",
+    "destination": "src/sj_pretest/vendor/camera.py",
+    "destination_sha256": "2d703e57c2f8b573e8075de14663237ef1d3df3598b2339557da22578b93b2ed",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\vendor\\config.py",
+    "source_sha256": "df0849ad318e174e3231167ab4e3f2e0dbc51cdd9a41f4d087916a7e9f9d25b7",
+    "destination": "src/sj_pretest/vendor/config.py",
+    "destination_sha256": "df0849ad318e174e3231167ab4e3f2e0dbc51cdd9a41f4d087916a7e9f9d25b7",
+    "modified_in_H": false,
+    "bytes_changed_from_source": false,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\vendor\\robot.py",
+    "source_sha256": "078bd50ff149a734c2fb76f39909ab78f24f2f8b6f871c8b9bd820b68d832f5c",
+    "destination": "src/sj_pretest/vendor/robot.py",
+    "destination_sha256": "a7e62cf699c986948b8eda5c51fbe05b22200d4e3c3c235b2290e869a22150a0",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\vendor\\calibration.py",
+    "source_sha256": "f64bf153e92aa28a4076cfd0950e8b09d2a19cdcfebe971247dae17b5b0b3787",
+    "destination": "src/sj_pretest/vendor/calibration.py",
+    "destination_sha256": "207c2db43de661931508d829df6ab8d84a358640621335998cafc97d0e0353eb",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_21f6498",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\src\\sj_pretest\\bridge.py",
+    "source_sha256": "f6125a64e197c8fc4f7fb2a0fb16180f6deaff0595ffffe8110ad6918caa80d3",
+    "destination": "src/sj_pretest/bridge.py",
+    "destination_sha256": "af9e63f701050f93d4bbf4f0c6d50b4e512776e0d0c96e9bd8aa853601d4fff8",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "E_b7681e4",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-14\\new-chat\\outputs\\E组_132fps有效视觉方案_归档_20261015\\vision_v2\\algorithms.py",
+    "source_sha256": "dcf7e4cac848d51533deac5222c4753877e63d7139e798d33064eb83311ffde8",
+    "destination": "src/h_group/vision_backend/tracker.py",
+    "destination_sha256": "0a1dc87ca31ca764bf0ed8c2bb3abf5b93eda6a53806a4ee27233521c30fbcb4",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "E_b7681e4",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-14\\new-chat\\outputs\\E组_132fps有效视觉方案_归档_20261015\\vision_v2\\real_v2.py",
+    "source_sha256": "feb0238beac387dedd3ec6c6be7f9504c1c397d8eaf84311e1b7af94e59894bc",
+    "destination": "src/h_group/vision_backend/tracker.py",
+    "extracted": "RetryMixin and RetryC only",
+    "destination_sha256": "0a1dc87ca31ca764bf0ed8c2bb3abf5b93eda6a53806a4ee27233521c30fbcb4",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "E_detector_snapshot",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-14\\new-chat\\outputs\\E组_132fps有效视觉方案_归档_20261015\\vision_v2\\baseline_source\\vendor\\camera.py",
+    "source_sha256": "fd5989dedde79d4cf515c0ed2782dd94843e1885a592fb036b01ed9bbf9587e6",
+    "destination": "src/h_group/vision_backend/vendor/camera.py",
+    "destination_sha256": "2d703e57c2f8b573e8075de14663237ef1d3df3598b2339557da22578b93b2ed",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "E_detector_snapshot",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-14\\new-chat\\outputs\\E组_132fps有效视觉方案_归档_20261015\\vision_v2\\baseline_source\\vendor\\config.py",
+    "source_sha256": "df0849ad318e174e3231167ab4e3f2e0dbc51cdd9a41f4d087916a7e9f9d25b7",
+    "destination": "src/h_group/vision_backend/vendor/config.py",
+    "destination_sha256": "df0849ad318e174e3231167ab4e3f2e0dbc51cdd9a41f4d087916a7e9f9d25b7",
+    "modified_in_H": false,
+    "bytes_changed_from_source": false,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "E_detector_snapshot",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-14\\new-chat\\outputs\\E组_132fps有效视觉方案_归档_20261015\\vision_v2\\baseline_source\\vendor\\calibration.py",
+    "source_sha256": "f64bf153e92aa28a4076cfd0950e8b09d2a19cdcfebe971247dae17b5b0b3787",
+    "destination": "src/h_group/vision_backend/vendor/calibration.py",
+    "destination_sha256": "207c2db43de661931508d829df6ab8d84a358640621335998cafc97d0e0353eb",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "A_0039dd7",
+    "source": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\micro_closed_loop.py",
+    "source_sha256": "cccc6f4d05c17cf277b5940f3f36b1798b555af10ffb4f1e5c985f71af62f4f7",
+    "destination": "src/h_group/a_mapping.py",
+    "destination_sha256": "7664b9e13cb4d97ba662d77d56e29a8f8b2513b2d8c24086ff9ba355672da64f",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "A_0039dd7",
+    "source": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\robot.py",
+    "source_sha256": "0a7ff8d022aefefdd6d1e30dbc61c345e5ba17887fef83d90627f5b4c8fff7d8",
+    "destination": "src/h_group/a_geometry.py",
+    "destination_sha256": "6546297b3d9e9a2fa0ed21ee9c82940af39831b2608d7b022121bbb7a28fc345",
+    "modified_in_H": true,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_site_config",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\configs\\local_site.json",
+    "source_sha256": "97c641ab7ac401b7366c98ca17ec1a89bf6d38e6e599efc09885a2dbf99a8e9f",
+    "destination": "configs/h_site.json",
+    "destination_sha256": "97c641ab7ac401b7366c98ca17ec1a89bf6d38e6e599efc09885a2dbf99a8e9f",
+    "modified_in_H": false,
+    "bytes_changed_from_source": false,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_site_config",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\configs\\tcp_guard_reference.json",
+    "source_sha256": "02c791aec989030fbd69fbc1adb7f69912e46dae1f1c846650e77a9e4ed76902",
+    "destination": "configs/tcp_guard_reference.json",
+    "destination_sha256": "790f9c9fd521e6cf7b0e5826b5d7bf29658d0eb92a5fdabdff90c4053db0ca59",
+    "modified_in_H": false,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "C_site_config",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-02\\UR10_CB3_single_joint_pretest_local_acceptance\\configs\\tcp_guard_alarm.json",
+    "source_sha256": "7b4e0a9327a2f7d236d9a5667fb5034776de1b54cb9eab380d29c17347ac638f",
+    "destination": "configs/tcp_guard_alarm.json",
+    "destination_sha256": "568412593264f8f3e4a506e50307a361167e8a552c1214e3178c4284b5d02b36",
+    "modified_in_H": false,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "A_real_B05",
+    "source": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_META.json",
+    "source_sha256": "2c520a2a5103f5abef466082ac2aab616bde0be4074bbaf1ad65efb8356897b8",
+    "destination": "provenance/A_B05_X_P05_R01_META.json",
+    "destination_sha256": "96f6b3811390d3582663d2c6e94ffe7eb786522c9565db0a5e1c4870e4b2b776",
+    "modified_in_H": false,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "E_real_replay_sources",
+    "source": "C:\\Users\\kinli\\Documents\\Codex\\2026-10-14\\new-chat\\outputs\\E组_132fps有效视觉方案_归档_20261015\\vision_v2\\evidence\\clip_selection_frozen.json",
+    "source_sha256": "37fa53207f0c6eee472d1e91a2a868055775e28921fdc8948bb4c38b1bbbc31c",
+    "destination": "provenance/E_clip_selection_frozen.json",
+    "destination_sha256": "556f63418da2cb7139138c36e827c27f6e7353e8cd11578de8f424b3e0b5000a",
+    "modified_in_H": false,
+    "bytes_changed_from_source": true,
+    "source_hash_verified_20261127": true
+  },
+  {
+    "group": "user_request",
+    "source": "C:\\Users\\kinli\\Downloads\\给A电脑Codex_H组一期开发指令.txt",
+    "source_sha256": "114470ec15130b79a184dda3405412a0251dfa67fc74394f523148845b51417d",
+    "destination": "provenance/H_V1_request.txt",
+    "destination_sha256": "114470ec15130b79a184dda3405412a0251dfa67fc74394f523148845b51417d",
+    "modified_in_H": false,
+    "bytes_changed_from_source": false,
+    "source_hash_verified_20261127": true
+  }
+]

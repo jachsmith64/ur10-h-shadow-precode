@@ -1,0 +1,271 @@
+{
+  "frozen_before_algorithm_results": true,
+  "clips": [
+    {
+      "id": "R0",
+      "kind": "static",
+      "video": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_ST05_HIK.avi",
+      "video_bytes": 38870460,
+      "container_frames": 627,
+      "container_fps": 132.3,
+      "encoding": "MJPG lossy;decoded fullframes,never recompressed",
+      "size": [
+        1936,
+        1464
+      ],
+      "metadata": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_ST05_META.json",
+      "metadata_sha256": "0fc0bd874a2b77d8b49ec14b329300a6b3f97ed5da12f3af3fd3d2ebeab9d71c",
+      "timestamps": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_ST05_FRAME_TIMESTAMPS.csv",
+      "timestamps_sha256": "ea262571c10bc2f19e1cad205920009b15eb050d5a57ddd4a1bd463ddcab5401",
+      "start_index": 0,
+      "end_index_exclusive": 376,
+      "requested_frames": 376,
+      "source_frame_ids": [
+        796,
+        1192
+      ],
+      "source_time_s": [
+        0.0,
+        2.9989472
+      ],
+      "reason": "first3s of recorded static condition",
+      "timing_basis": "one-to-one segment_frame_index sidecar;hardware frame_id+host_ns;counts match container",
+      "nominal_speed_mm_s": 0.0,
+      "board_inner": [
+        11,
+        8
+      ],
+      "square_mm": 3.0,
+      "board_source": "historical B05 analysis run_manifest square_mm3 plus current original A config11x8;physical printed tolerance unmeasured",
+      "exposure_us": 6500.0,
+      "exposure_status": "configuration reference,actual unconfirmed;recording META lacks exposure readback",
+      "reference": "first actual frame of this selected clip;common zero acrossABC",
+      "truth": "no independent displacement truth;robot log used toselect timing only,no subtraction"
+    },
+    {
+      "id": "R1",
+      "kind": "start_1mm_s",
+      "video": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P01_R01_HIK.avi",
+      "video_bytes": 50870322,
+      "container_frames": 820,
+      "container_fps": 132.3,
+      "encoding": "MJPG lossy;decoded fullframes,never recompressed",
+      "size": [
+        1936,
+        1464
+      ],
+      "metadata": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P01_R01_META.json",
+      "metadata_sha256": "f5c9bb4e11a24368f3dd6e66e828710a881604b3cdbae1c5c2ca26e0d7e90f86",
+      "timestamps": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P01_R01_FRAME_TIMESTAMPS.csv",
+      "timestamps_sha256": "58791e7346c365d6f99fd6432f6841513de0498e01aa9e5beef69c54519c05f4",
+      "start_index": 0,
+      "end_index_exclusive": 296,
+      "requested_frames": 296,
+      "source_frame_ids": [
+        1461,
+        1857
+      ],
+      "source_time_s": [
+        0.0,
+        2.9987639
+      ],
+      "reason": "first3s covers static/start,nominal1mm/s",
+      "timing_basis": "one-to-one segment_frame_index sidecar;hardware frame_id+host_ns;counts match container",
+      "nominal_speed_mm_s": 1.0,
+      "board_inner": [
+        11,
+        8
+      ],
+      "square_mm": 3.0,
+      "board_source": "historical B05 analysis run_manifest square_mm3 plus current original A config11x8;physical printed tolerance unmeasured",
+      "exposure_us": 6500.0,
+      "exposure_status": "configuration reference,actual unconfirmed;recording META lacks exposure readback",
+      "reference": "first actual frame of this selected clip;common zero acrossABC",
+      "truth": "no independent displacement truth;robot log used toselect timing only,no subtraction"
+    },
+    {
+      "id": "R2",
+      "kind": "start_5mm_s",
+      "video": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_HIK.avi",
+      "video_bytes": 60330672,
+      "container_frames": 971,
+      "container_fps": 132.3,
+      "encoding": "MJPG lossy;decoded fullframes,never recompressed",
+      "size": [
+        1936,
+        1464
+      ],
+      "metadata": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_META.json",
+      "metadata_sha256": "2c520a2a5103f5abef466082ac2aab616bde0be4074bbaf1ad65efb8356897b8",
+      "timestamps": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_FRAME_TIMESTAMPS.csv",
+      "timestamps_sha256": "d2740fc3dd5ff650dd564fae8b8a67fcae17338fc0281a0a867f9072f45ab2c5",
+      "start_index": 0,
+      "end_index_exclusive": 377,
+      "requested_frames": 377,
+      "source_frame_ids": [
+        2571,
+        2967
+      ],
+      "source_time_s": [
+        0.0,
+        2.9943737
+      ],
+      "reason": "first3s covers static/start,nominal5mm/s",
+      "timing_basis": "one-to-one segment_frame_index sidecar;hardware frame_id+host_ns;counts match container",
+      "nominal_speed_mm_s": 5.0,
+      "board_inner": [
+        11,
+        8
+      ],
+      "square_mm": 3.0,
+      "board_source": "historical B05 analysis run_manifest square_mm3 plus current original A config11x8;physical printed tolerance unmeasured",
+      "exposure_us": 6500.0,
+      "exposure_status": "configuration reference,actual unconfirmed;recording META lacks exposure readback",
+      "reference": "first actual frame of this selected clip;common zero acrossABC",
+      "truth": "no independent displacement truth;robot log used toselect timing only,no subtraction"
+    },
+    {
+      "id": "R3",
+      "kind": "reversal_5mm_s",
+      "video": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_HIK.avi",
+      "video_bytes": 60330672,
+      "container_frames": 971,
+      "container_fps": 132.3,
+      "encoding": "MJPG lossy;decoded fullframes,never recompressed",
+      "size": [
+        1936,
+        1464
+      ],
+      "metadata": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_META.json",
+      "metadata_sha256": "2c520a2a5103f5abef466082ac2aab616bde0be4074bbaf1ad65efb8356897b8",
+      "timestamps": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_FRAME_TIMESTAMPS.csv",
+      "timestamps_sha256": "d2740fc3dd5ff650dd564fae8b8a67fcae17338fc0281a0a867f9072f45ab2c5",
+      "start_index": 315,
+      "end_index_exclusive": 686,
+      "requested_frames": 371,
+      "source_frame_ids": [
+        2902,
+        3298
+      ],
+      "source_time_s": [
+        2.502889,
+        5.4971302
+      ],
+      "reason": "robot log x reversal near4s;fixed2.5-5.5s",
+      "timing_basis": "one-to-one segment_frame_index sidecar;hardware frame_id+host_ns;counts match container",
+      "nominal_speed_mm_s": 5.0,
+      "board_inner": [
+        11,
+        8
+      ],
+      "square_mm": 3.0,
+      "board_source": "historical B05 analysis run_manifest square_mm3 plus current original A config11x8;physical printed tolerance unmeasured",
+      "exposure_us": 6500.0,
+      "exposure_status": "configuration reference,actual unconfirmed;recording META lacks exposure readback",
+      "reference": "first actual frame of this selected clip;common zero acrossABC",
+      "truth": "no independent displacement truth;robot log used toselect timing only,no subtraction"
+    },
+    {
+      "id": "R4",
+      "kind": "stop_5mm_s",
+      "video": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_HIK.avi",
+      "video_bytes": 60330672,
+      "container_frames": 971,
+      "container_fps": 132.3,
+      "encoding": "MJPG lossy;decoded fullframes,never recompressed",
+      "size": [
+        1936,
+        1464
+      ],
+      "metadata": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_META.json",
+      "metadata_sha256": "2c520a2a5103f5abef466082ac2aab616bde0be4074bbaf1ad65efb8356897b8",
+      "timestamps": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_FRAME_TIMESTAMPS.csv",
+      "timestamps_sha256": "d2740fc3dd5ff650dd564fae8b8a67fcae17338fc0281a0a867f9072f45ab2c5",
+      "start_index": 593,
+      "end_index_exclusive": 969,
+      "requested_frames": 376,
+      "source_frame_ids": [
+        3200,
+        3595
+      ],
+      "source_time_s": [
+        4.7561265,
+        7.7492155
+      ],
+      "reason": "robot log returns tostart near6.7s;fixed4.75-7.75s",
+      "timing_basis": "one-to-one segment_frame_index sidecar;hardware frame_id+host_ns;counts match container",
+      "nominal_speed_mm_s": 5.0,
+      "board_inner": [
+        11,
+        8
+      ],
+      "square_mm": 3.0,
+      "board_source": "historical B05 analysis run_manifest square_mm3 plus current original A config11x8;physical printed tolerance unmeasured",
+      "exposure_us": 6500.0,
+      "exposure_status": "configuration reference,actual unconfirmed;recording META lacks exposure readback",
+      "reference": "first actual frame of this selected clip;common zero acrossABC",
+      "truth": "no independent displacement truth;robot log used toselect timing only,no subtraction"
+    },
+    {
+      "id": "R5",
+      "kind": "L_turn_5mm_s",
+      "video": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_L_P05_R01_HIK.avi",
+      "video_bytes": 147928996,
+      "container_frames": 2357,
+      "container_fps": 132.3,
+      "encoding": "MJPG lossy;decoded fullframes,never recompressed",
+      "size": [
+        1936,
+        1464
+      ],
+      "metadata": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_L_P05_R01_META.json",
+      "metadata_sha256": "cee60fbe950a2c343e0e525f35ecb620f71b85cddbc3e7ee5f0c09abeb9b4135",
+      "timestamps": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_L_P05_R01_FRAME_TIMESTAMPS.csv",
+      "timestamps_sha256": "29acd67779a667bb96fe11ac55483570e18307dd8030fddbf958048dc02f9abc",
+      "start_index": 505,
+      "end_index_exclusive": 880,
+      "requested_frames": 375,
+      "source_frame_ids": [
+        26292,
+        26687
+      ],
+      "source_time_s": [
+        4.007557,
+        6.994348
+      ],
+      "reason": "robot log x-to-y transition near5.5s;fixed4-7s",
+      "timing_basis": "one-to-one segment_frame_index sidecar;hardware frame_id+host_ns;counts match container",
+      "nominal_speed_mm_s": 5.0,
+      "board_inner": [
+        11,
+        8
+      ],
+      "square_mm": 3.0,
+      "board_source": "historical B05 analysis run_manifest square_mm3 plus current original A config11x8;physical printed tolerance unmeasured",
+      "exposure_us": 6500.0,
+      "exposure_status": "configuration reference,actual unconfirmed;recording META lacks exposure readback",
+      "reference": "first actual frame of this selected clip;common zero acrossABC",
+      "truth": "no independent displacement truth;robot log used toselect timing only,no subtraction"
+    }
+  ],
+  "selected_replays": [
+    "R2",
+    "R3"
+  ],
+  "static_scale_reference": {
+    "clip": "R0",
+    "source_indices": [
+      0,
+      17,
+      35,
+      53,
+      71,
+      89,
+      107,
+      125
+    ],
+    "static_evidence": "ST05 metadata trajectory_type static"
+  },
+  "missing": "no new uncompressed continuous frames;C RAW deleted;allselectedA recordingsMJPG",
+  "selection_uses_algorithm_output": false
+}

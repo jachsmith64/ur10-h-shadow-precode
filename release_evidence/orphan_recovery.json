@@ -1,0 +1,32 @@
+{
+  "child_receipt": {
+    "action": "manual_unlock",
+    "time_ns": 1796100408202261400,
+    "controller": "192.168.125.12",
+    "old_run_directory": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4",
+    "old_run_id": "H_UR10_CB3_SHADOW_V1_R4",
+    "old_lease_id": "1945b53398f44f8c9dd4813efc562e11",
+    "old_reason": null,
+    "reason": "orphan field check",
+    "operator_pid": 2596,
+    "field_confirmed": true,
+    "operator_confirmed": true,
+    "no_control_connection_created": true,
+    "no_motion_sent": true
+  },
+  "R3_receipt": {
+    "action": "manual_unlock",
+    "time_ns": 1796100408223799500,
+    "controller": "192.168.125.12",
+    "old_run_directory": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r4\\R3-old",
+    "old_run_id": "R3-old",
+    "old_lease_id": null,
+    "old_reason": "R3 old disconnect error",
+    "reason": "R3 orphan field check",
+    "operator_pid": 2596,
+    "field_confirmed": true,
+    "operator_confirmed": true,
+    "no_control_connection_created": true,
+    "no_motion_sent": true
+  }
+}

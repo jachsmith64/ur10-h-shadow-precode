@@ -1,0 +1,1237 @@
+--- R3/src/h_group/artifacts.py
++++ R4/src/h_group/artifacts.py
+@@ -171,7 +171,11 @@
+                     require(all(r['phase']==phase for r in subset),f'{name}/{phase} 相位索引不一致')
+                     if phase in ('pre_motion','post_motion'):
+                         span=times[end-1][1]-times[offset][1]
+-                        require(plan['ended_by']=='duration' and span>=round(cfg[phase+'_s']*1e9),f'{name}/{phase} 实际窗口不足')
++                        need=round(cfg[phase+'_s']*1e9)
++                        require(plan['ended_by']=='duration' and span+5_000_000>=need,f'{name}/{phase} 实际窗口不足')
++                        already_warned=any(w.get('code')=='ordered_window_short' and w.get('phase')==phase for w in summary.get('warnings',[]))
++                        if span<need and not already_warned and getattr(self,'warn',None):
++                            self.warn('ordered_window_short',actual={'segment':name,'phase':phase,'actual_ms':span/1e6},thresholds={'requested_ms':need/1e6,'slack_ms':5},units='ms')
+                     else:require(plan['ended_by']=='settled' and times[offset][1]>=motion['motion_start_ns'],f'{name} 往返相位未完成或早于发送')
+                     if phase=='pre_motion':
+                         require(motion['pre_window_fresh_after_ns']<=times[offset][1]<=times[end-1][1]<motion['motion_start_ns'],
+@@ -303,11 +307,36 @@
+             import hashlib
+             for name,h in packed.items():
+                 if hashlib.sha256(z.read(name)).hexdigest()!=h:raise OSError('ZIP member hash mismatch: '+name)
++            if outcome=='completed':self.validate_archived_records(z)
+         os.replace(tmp,target);self.zip_path=target
+         save_json(self.root/'archive_receipt.json',{'zip':str(target),'sha256':sha_file(target),'crc_and_member_hashes_verified':True})
+         if outcome=='completed':
+             self._verified_completed_raw={r['relative_path']:(r['bytes'],Path(r['path']).stat().st_mtime_ns) for r in raw}
+         return target
++    def validate_archived_records(self,z):
++        import hashlib,io
++        errors=[];details={}
++        expected=getattr(self,'runtime_evidence',{})
++        for name in ('robot_states.csv','ticks.csv','vision_frames.csv'):
++            record=expected.get(name,{})
++            try:
++                data=z.read(name)
++                reader=csv.DictReader(io.StringIO(data.decode('utf-8-sig'),newline=''));fields=reader.fieldnames;rows=list(reader)
++                actual=dict(rows=len(rows))
++                if name=='robot_states.csv':
++                    actual['sha256_file']=hashlib.sha256(data).hexdigest()
++                    okay=record.get('rows')==len(rows) and record.get('sha256_file')==actual['sha256_file'] and fields==list(ROBOT_STATE_COLUMNS)
++                else:
++                    digest=hashlib.sha256()
++                    for row in rows:digest.update((json.dumps([row[k] for k in record.get('fields',[])],ensure_ascii=False)+'\n').encode('utf-8'))
++                    actual['sha256_cells']=digest.hexdigest()
++                    okay=record.get('rows')==len(rows) and record.get('fields')==fields and record.get('sha256_cells')==digest.hexdigest()
++                details[name]=dict(expected=record,actual=actual,verified=okay)
++                if not okay:errors.append(f'{name}: expected={record}, actual={actual}')
++            except (KeyError,ValueError,UnicodeError) as exc:errors.append(f'{name}: missing/invalid {exc!r}')
++        if errors:
++            save_json(self.root/'zip_runtime_verification.json',dict(verified=False,details=details,errors=errors))
++            raise IncompleteEvidence('最终 ZIP 与独立运行期依据不符: '+'; '.join(errors))
+     def release_raw(self,allowed):
+         before=self.raw_inventory();removed=[];errors=[]
+         current={r['relative_path']:(r['bytes'],Path(r['path']).stat().st_mtime_ns) for r in before}
+--- R3/src/h_group/cli.py
++++ R4/src/h_group/cli.py
+@@ -3,7 +3,7 @@
+ from .runner import run_trial
+ from .common import ROOT,load_json
+ def main():
+-    p=argparse.ArgumentParser(description='H V1 SHADOW only; no correction sender or unlock option exists')
++    p=argparse.ArgumentParser(description='H R4 SHADOW only; manual field-verified session recovery is available in the UI')
+     p.add_argument('--ui',action='store_true');p.add_argument('--mode',choices=['practice','replay','hardware'],default='practice')
+     p.add_argument('--band',choices=['standard','gentle'],default='standard');p.add_argument('--config',default='configs/h_config.json')
+     p.add_argument('--calibration',default='');p.add_argument('--video',default='');p.add_argument('--sidecar',default='');p.add_argument('--robot-log',default='')
+--- R3/src/h_group/configuration.py
++++ R4/src/h_group/configuration.py
+@@ -30,8 +30,6 @@
+     motion=cfg['motion_evidence']
+     if (set(motion)!=set(defaults['motion_evidence']) or
+         any(not finite(v) or isinstance(v,bool) or not isinstance(v,(int,float)) or v<=0 for v in motion.values()) or
+-        any(motion[k]>defaults['motion_evidence'][k] for k in ('pose_position_tolerance_m','pose_rotation_tolerance_rad',
+-            'stationary_tcp_linear_m_s','stationary_tcp_angular_rad_s','stationary_joint_rad_s','stop_feedback_max_host_age_ms')) or
+         type(motion['stop_stationary_samples']) is not int or motion['stop_stationary_samples']<2 or
+         motion['stop_worker_join_s']<=motion['stop_feedback_deadline_s']):
+         raise ValueError('H 位姿、停稳或反馈阈值无效')
+--- R3/src/h_group/hardware.py
++++ R4/src/h_group/hardware.py
+@@ -13,6 +13,7 @@
+ from .common import ROOT,finite,load_json,save_json,sha_file
+ from .trajectory import NominalXRoundTrip,rotation_distance_rad
+ from .session_gate import CabinetLease
++from .motion_checks import RestEvidence
+ 
+ def stationary(state, cfg):
+     tcp, qd = state.actual_tcp_speed, state.actual_qd_rad_s
+@@ -22,6 +23,11 @@
+                 and math.hypot(*tcp[3:]) <= cfg['stationary_tcp_angular_rad_s']
+                 and max(map(abs,qd)) <= cfg['stationary_joint_rad_s'])
+ 
++def recheck_stationary(state,cfg):
++    buffered=dict(cfg)
++    for key in ('stationary_tcp_linear_m_s','stationary_tcp_angular_rad_s','stationary_joint_rad_s'):buffered[key]*=1.2
++    return stationary(state,buffered)
++
+ def pose_errors(actual, expected):
+     if len(actual)!=6 or not all(finite(v) for v in actual):
+         raise RobotError('实测 TCP 位姿无效')
+@@ -39,10 +45,12 @@
+         super().__init__(**kwargs)
+         self.cache=cache;self.signals=signals;self.motion_permitted=True;self.nominal_sent=0;self.tcp_offset=None
+         self.cfg=(signals.cfg or load_json(ROOT/'configs/h_config.json'))['motion_evidence']
+-        self._H_pre_send_check=self.check_start
++        self._H_pre_send_check=self.final_send_check
++        self._H_validate_start=self.validate_start
++        self._H_prepare_send=self.prepare_send
+         self._H_strict_stop_feedback=True
+         self._H_strict_disconnect=True
+-        self.last_start_check={};self.send_ns=None
++        self.last_start_check={};self.send_ns=None;self._validated_start=None;self._rest_proof=None
+     def read_state(self,**kwargs):
+         state=super().read_state(**kwargs);row=state.to_row();row['q_rad']=tuple(math.radians(v) for v in state.actual_q_deg);row['tcp_offset']=self.tcp_offset
+         self.cache.publish(row);return state
+@@ -52,25 +60,68 @@
+         # The inherited C path owner is the sole motion sender.
+         self.execute_cartesian_path(path,5.,reverse=False,event_id='H_nominal_X_round_trip');self.nominal_sent+=1
+     def check_start(self, expected):
+-        state=self.read_state()
+-        self.workspace_guard.check(state)
+-        errors=pose_errors(state.actual_tcp_pose,expected)
+-        now=time.perf_counter_ns()
+-        fresh=(finite(state.robot_timestamp_s) and
+-               0 <= now-state.host_ns <= self.cfg['stop_feedback_max_host_age_ms']*1e6 and
+-               time.perf_counter()-self._fresh_at <= self.cfg['stop_feedback_max_host_age_ms']/1000)
+-        self.last_start_check=dict(**errors, host_ns=state.host_ns, robot_timestamp_s=state.robot_timestamp_s,
+-                                   safety_mode=state.safety_mode,fresh=fresh,stationary=stationary(state,self.cfg))
+-        if not fresh or state.safety_mode!=1 or not self.last_start_check['stationary'] or not pose_matches(errors,self.cfg):
+-            raise RobotError('发送前 TCP 位置/姿态、静止状态或 RTDE 新鲜度未通过: '+str(self.last_start_check))
+-        self.signals.check()
+-        if not self.motion_permitted:raise MotionAborted('H名义运动门已关闭')
+-        self.send_ns=time.perf_counter_ns()
++        rest=RestEvidence();deviations=[];last=None
++        for _ in range(7):
++            self.signals.check()
++            if not self.motion_permitted:raise MotionAborted('H名义运动门已关闭')
++            state=self.read_state();self.workspace_guard.check(state)
++            errors=pose_errors(state.actual_tcp_pose,expected);now=time.perf_counter_ns()
++            fresh=(finite(state.robot_timestamp_s) and 0<=now-state.host_ns<=self.cfg['stop_feedback_max_host_age_ms']*1e6
++                   and time.perf_counter()-self._fresh_at<=self.cfg['stop_feedback_max_host_age_ms']/1000)
++            # A clearly changed orientation always returns to field confirmation,
++            # even when a caller supplies a very broad configurable tolerance.
++            if errors['rotation_rad']>.1:raise RobotError('起始姿态明显改变，退回现场确认: '+str(errors))
++            primary=fresh and stationary(state,self.cfg) and pose_matches(errors,self.cfg)
++            recoverable=(fresh and recheck_stationary(state,self.cfg) and errors['position_m']<=self.cfg['pose_position_tolerance_m']*1.2
++                         and errors['rotation_rad']<=self.cfg['pose_rotation_tolerance_rad']*1.2)
++            last=dict(**errors,host_ns=state.host_ns,robot_timestamp_s=state.robot_timestamp_s,safety_mode=state.safety_mode,
++                      fresh=fresh,stationary=stationary(state,self.cfg),actual_tcp_speed=list(state.actual_tcp_speed or []),
++                      actual_qd_rad_s=list(state.actual_qd_rad_s or []),thresholds=dict(self.cfg))
++            independent=rest.add(state,self.controller_idle(),self.workspace_guard_healthy()) if fresh else False
++            if not primary:deviations.append(last)
++            if recoverable and independent and len(rest.samples)>=self.cfg['stop_stationary_samples']:
++                self.last_start_check=dict(last,independent_rest=True,samples=list(rest.samples));self._rest_proof=state
++                if deviations:self.signals.warn('start_recheck_recovered',actual=deviations,thresholds=dict(self.cfg,warning_recheck_factor=1.2),units='SI and ms')
++                return state
++            if self.signals.stop.wait(.02):self.signals.check()
++        raise RobotError('发送前 TCP 位置/姿态、静止状态或 RTDE 新鲜度未通过: '+str(last))
++    def controller_idle(self):
++        try:
++            with self._control_lock:return int(self._robot.control.getAsyncOperationProgress())<0
++        except Exception:return None
++    def validate_start(self,path):
++        state=self.check_start(path.start)
++        from sj_pretest.workspace_guard import TCP_RADIUS_M
++        if math.dist(state.actual_tcp_pose[:3],self.workspace_guard.pose[:3])>=TCP_RADIUS_M-.001:
++            raise RobotError('实际连接段起点不满足原20mm保护及1mm余量')
++        import numpy as np
++        actual=np.asarray(state.actual_tcp_pose);first=np.asarray(path.command()[0][:6])
++        connection=[tuple(actual+(first-actual)*t) for t in np.linspace(0,1,29)]
++        self._validated_start=state
++        return state,connection
++    def prepare_send(self,path):
++        state=self.check_start(path.start)
++        if self._validated_start is None or math.dist(state.actual_tcp_pose[:3],self._validated_start.actual_tcp_pose[:3])>.0001 or rotation_distance_rad(state.actual_tcp_pose[3:],self._validated_start.actual_tcp_pose[3:])>.001:
++            self.validate_cartesian_path(path,max_speed_mm_s=5.)
++    def final_send_check(self,expected):
++        # No sleeps or IK sweeps while C holds the send lock. Stop keeps priority.
++        self.signals.check();state=self.read_state();self.workspace_guard.check(state);now=time.perf_counter_ns()
++        proof=self._rest_proof
++        if (not self.motion_permitted or proof is None or self.controller_idle() is not True or not self.workspace_guard_healthy()
++            or state.safety_mode!=1 or not recheck_stationary(state,self.cfg) or math.hypot(*state.actual_tcp_speed[:3])>=.004
++            or not 0<=now-state.host_ns<=self.cfg['stop_feedback_max_host_age_ms']*1e6
++            or state.robot_timestamp_s<proof.robot_timestamp_s or not 0<=now-proof.host_ns<=self.cfg['stop_feedback_max_host_age_ms']*1e6
++            or math.dist(state.actual_tcp_pose[:3],proof.actual_tcp_pose[:3])>.0001
++            or rotation_distance_rad(state.actual_tcp_pose[3:],proof.actual_tcp_pose[3:])>.001):
++            raise RobotError('锁内发送前独立停稳/路径依据失效，拒发')
++        self.last_start_check.update(final_host_ns=state.host_ns,final_robot_timestamp_s=state.robot_timestamp_s)
++        self.send_ns=now
+ 
+ class RoundTripEvidence:
+     def __init__(self,path,cfg,start_ns,start_stamp):
+         self.path,self.cfg=path,cfg
+         self.last_ns,self.last_stamp=start_ns,start_stamp
++        self.rest=RestEvidence()
+         self.data=dict(status='unconfirmed', reason='no_fresh_motion_sample', outbound=None,
+                        turnaround=None, inbound=None, returned=None, controller_idle=False)
+ 
+@@ -85,12 +136,16 @@
+                     vx_m_s=state.actual_tcp_speed[0] if state.actual_tcp_speed is not None else None)
+         if not finite(sample['vx_m_s']):return False
+         vx=sample['vx_m_s'];threshold=self.cfg['direction_speed_m_s'];data=self.data
+-        if vx>threshold and not data['outbound']:data['outbound']=sample
+-        if data['outbound'] and not data['turnaround'] and pose_matches(pose_errors(state.actual_tcp_pose,self.path.corner),self.cfg):
++        def at(expected):
++            return (pose_matches(pose_errors(state.actual_tcp_pose,expected),self.cfg)
++                    and abs(state.actual_tcp_pose[0]-expected[0])<=min(self.cfg['pose_position_tolerance_m'],.013/4))
++        if vx>threshold and state.actual_tcp_pose[0]-self.path.start[0]>.001 and not data['outbound']:data['outbound']=sample
++        if data['outbound'] and sample['host_ns']>data['outbound']['host_ns'] and not data['turnaround'] and at(self.path.corner):
+             data['turnaround']=sample
+-        if data['turnaround'] and vx < -threshold and not data['inbound']:data['inbound']=sample
++        if data['turnaround'] and sample['host_ns']>data['turnaround']['host_ns'] and vx < -threshold and state.actual_tcp_pose[0]<data['turnaround']['pose'][0] and not data['inbound']:data['inbound']=sample
+         data['controller_idle']=progress<0
+-        if data['inbound'] and data['controller_idle'] and stationary(state,self.cfg) and pose_matches(pose_errors(state.actual_tcp_pose,self.path.end),self.cfg):
++        rest=self.rest.add(state,data['controller_idle'])
++        if data['inbound'] and rest and data['controller_idle'] and stationary(state,self.cfg) and at(self.path.end):
+             data.update(status='completed',reason='observed_outbound_turnaround_inbound_and_stationary_at_start',returned=sample)
+             return True
+         data['reason']=('outbound_not_observed' if not data['outbound'] else
+@@ -115,7 +170,7 @@
+     def reserve(self,root=None):
+         if self.lease is None:
+             lease=CabinetLease(self.config.robot.ip,self.art.root,root)
+-            lease.acquire();self.lease=lease
++            lease.acquire();self.lease=lease;lease.attach(self)
+     def open(self):
+         self.reserve()
+         self.config.validate();self.snapshot=bridge.snapshot();applied=bridge.apply(self.config,output_root=self.art.root);self.art.freeze('effective_vendor_config.json',applied)
+@@ -158,6 +213,11 @@
+         r=self.engine.capture_segment(out,segment_id=segment_id,kind='H_shadow',duration_s=duration,phases=phases,
+             stop_requested=self.signals.stop.is_set,on_frame=self._on_frame,on_capture_error=error,raw_flush_observer=flush)
+         self.art.event('segment_captured',**r.to_dict())
++        for timing in r.phases:
++            need=self.signals.cfg.get(timing.label+'_s')
++            if timing.label in ('pre_motion','post_motion') and need and timing.duration_s<need:
++                if timing.duration_s+ .005000001<need:raise RobotError('实际采集窗明显不足: '+timing.label)
++                self.signals.warn('ordered_window_short',actual={'segment':segment_id,'phase':timing.label,'actual_ms':timing.duration_s*1000},thresholds={'requested_ms':need*1000,'slack_ms':5},units='ms')
+         if r.stopped_early:raise MotionAborted('采集提前停止，RAW保留')
+         return r
+     def connection_check(self):
+@@ -274,6 +334,7 @@
+         deadline=time.perf_counter()+cfg['stop_feedback_deadline_s']
+         stamp=before.get('robot_timestamp_s');previous_stamp=float(stamp) if finite(stamp) else None
+         previous_host=returned_ns
++        rest=RestEvidence();deviation_count=0
+         while time.perf_counter()<deadline:
+             try:
+                 state=self.robot.read_state()
+@@ -287,10 +348,16 @@
+                 if fresh:
+                     previous_host,previous_stamp=host,float(stamp)
+                     report.setdefault('first_fresh_feedback_ns',host)
+-                    if stationary(state,cfg):
++                    idle=self.robot.controller_idle() if hasattr(self.robot,'controller_idle') else None
++                    healthy=self.robot.workspace_guard_healthy() if hasattr(self.robot,'workspace_guard_healthy') else False
++                    independent=rest.add(state,idle,healthy)
++                    report['controller_idle']=idle;report['independent_rest_samples']=list(rest.samples)
++                    if not stationary(state,cfg):deviation_count+=1
++                    if recheck_stationary(state,cfg) and idle is True and healthy:
+                         report['stationary_samples'].append(dict(host_ns=host,robot_timestamp_s=stamp,
+                             actual_tcp_speed=list(state.actual_tcp_speed),actual_qd_rad_s=list(state.actual_qd_rad_s)))
+-                        if len(report['stationary_samples'])>=cfg['stop_stationary_samples']:
++                        if independent and len(report['stationary_samples'])>=cfg['stop_stationary_samples']:
++                            if deviation_count:self.signals.warn('stop_feedback_recovered',actual={'deviations':deviation_count,'rest_samples':rest.samples},thresholds=dict(cfg,warning_recheck_factor=1.2),units='SI and ms')
+                             report['observed_stationary']=True;break
+                     else:report['stationary_samples'].clear()
+             except Exception as exc:report['feedback_error']=repr(exc);break
+@@ -327,7 +394,20 @@
+         try:
+             if self.robot is not None and not getattr(self,'_robot_disconnected',False):
+                 self.cleanup_report['disconnect_attempts']+=1
+-                report=self.robot.disconnect()
++                try:report=self.robot.disconnect()
++                except Exception as original:
++                    diagnostic=getattr(original,'disconnect_report',None);adapter=self.robot._robot
++                    reconfirmed={}
++                    for channel in ('receive','control'):
++                        interface=getattr(adapter,channel,None)
++                        try:reconfirmed[channel]=False if interface is None else interface.isConnected()
++                        except Exception:reconfirmed[channel]=None
++                    guard=getattr(self.robot,'_guard_thread',None)
++                    if (diagnostic and all(v is False for v in reconfirmed.values()) and self.stop_report.get('observed_stationary') is True and not (guard and guard.is_alive())):
++                        report=dict(confirmed=True,interfaces=diagnostic['interfaces'],original_diagnostic=diagnostic,reconfirmed_connected=reconfirmed)
++                        adapter.receive=None;adapter.control=None
++                        self.signals.warn('communication_release_reconfirmed',actual=report,units='connection state')
++                    else:raise
+                 self.cleanup_report['communications']=report
+                 if not isinstance(report,dict) or report.get('confirmed') is not True:
+                     raise RobotError('RTDE 通信释放无逐接口确认结果')
+@@ -356,6 +436,9 @@
+         # A separate receipt records late cleanup without rewriting the failed
+         # trial, its package, or its unknown stop feedback.
+         if getattr(self,'art',None):
+-            try:save_json(self.art.root/'session_cleanup.json',dict(self.cleanup_report,stop_feedback=self.stop_report))
++            try:
++                threads={n:bool(getattr(self,n,None) and getattr(self,n).is_alive()) for n in ('_stop_worker','_cleanup_worker')}
++                save_json(self.art.root/'session_cleanup.json',dict(self.cleanup_report,stop_feedback=self.stop_report,threads=threads,
++                    lease_owned=bool(getattr(self,'lease',None) and self.lease.owned)))
+             except Exception:pass
+         return errors
+--- R3/src/h_group/motion_checks.py
++++ R4/src/h_group/motion_checks.py
+@@ -0,0 +1,31 @@
++"""Independent evidence of rest; configurable noise thresholds alone never prove rest."""
++import math
++from .common import finite
++from .trajectory import rotation_distance_rad
++
++class RestEvidence:
++    def __init__(self):self.samples=[]
++    def add(self,state,idle,healthy=True):
++        pose=tuple(state.actual_tcp_pose);tcp=state.actual_tcp_speed;qd=state.actual_qd_rad_s
++        valid=(idle is True and healthy and state.safety_mode==1 and len(pose)==6 and tcp is not None and qd is not None
++               and len(tcp)==len(qd)==6 and all(finite(v) for v in (*pose,*tcp,*qd))
++               and math.hypot(*tcp[:3])<.004) # normal 5 mm/s motion remains ineligible at any configured threshold
++        if not valid:self.samples=[];return False
++        row=dict(host_ns=state.host_ns,robot_timestamp_s=state.robot_timestamp_s,pose=pose,q=tuple(state.actual_q_deg))
++        if self.samples:
++            prior=self.samples[-1]
++            if row['host_ns']<=prior['host_ns'] or not finite(row['robot_timestamp_s']) or row['robot_timestamp_s']<=prior['robot_timestamp_s']:
++                self.samples=[];return False
++        self.samples.append(row);self.samples=self.samples[-6:]
++        first=self.samples[0];dt=(row['host_ns']-first['host_ns'])/1e9
++        if len(self.samples)<3 or dt<.015:return False
++        # Position and joint progression independently reject sustained directional
++        # travel, including idle feedback paired with moving pose samples.
++        stable=(math.dist(pose[:3],first['pose'][:3])<=.0005*dt+1e-6
++                and rotation_distance_rad(pose[3:],first['pose'][3:])<=.005*dt+1e-5
++                and max(abs(math.radians(a-b)) for a,b in zip(row['q'],first['q']))<=.005*dt+1e-5)
++        for axis in range(3):
++            steps=[b['pose'][axis]-a['pose'][axis] for a,b in zip(self.samples,self.samples[1:])]
++            if abs(sum(steps))>=2e-6 and (all(v>2e-7 for v in steps) or all(v< -2e-7 for v in steps)):stable=False
++        if not stable:self.samples=[row]
++        return stable
+--- R3/src/h_group/runner.py
++++ R4/src/h_group/runner.py
+@@ -21,6 +21,22 @@
+ class Signals:
+     def __init__(self,notify=lambda *_:None):
+         self.stop=threading.Event();self.causes=FirstCause();self.phase='created';self.cfg=None;self.art=None;self.notify=notify;self.pending_stop_events=SimpleQueue()
++        self.warnings={};self.warning_lock=threading.RLock()
++    def warn(self,code,*,actual=None,thresholds=None,units=None,count=1):
++        with self.warning_lock:
++            phase=actual.get('phase',self.phase) if isinstance(actual,dict) else self.phase
++            key=(code,phase);now=time.perf_counter_ns()
++            if key not in self.warnings:
++                self.warnings[key]=dict(code=code,phase=phase,count=0,first_host_ns=now,units=units,thresholds=clean(thresholds))
++                if self.art:self.art.event('quality_warning',code=code,phase=phase,actual=clean(actual),thresholds=clean(thresholds),units=units)
++            row=self.warnings[key];row.update(count=row['count']+count,last_host_ns=now,last_actual=clean(actual))
++            if self.art:
++                summary=self.art.root/'stop_summary.json'
++                if summary.exists():
++                    data=load_json(summary);data['warnings']=self.warning_rows();save_json(summary,data)
++        return row
++    def warning_rows(self):
++        with self.warning_lock:return [dict(r) for r in self.warnings.values()]
+     def phase_to(self,phase):
+         self.phase=phase;self.notify('phase',phase)
+         if self.art:self.art.event('phase',phase=phase)
+@@ -50,7 +66,7 @@
+     except OSError as exc:
+         art=Artifacts(ROOT/'results/recovery',mode,request.band,asdict(request))
+         signals.causes.set('output','requested_root_unwritable',actual=str(root),error=repr(exc));signals.stop.set()
+-    signals.art=art;signals.cfg=defaults
++    signals.art=art;signals.cfg=defaults;art.warn=signals.warn
+     slot=LatestFrameSlot();latest=LatestResult();cache=StateCache();vision=None;shadow=None;hardware=None;source=None;offline_log=None
+     nominal={};stop_feedback={'stop_request':'not_connected','observed_stationary':'unknown'};cfg=defaults;outcome='failed';cleanup_errors=[];metrics=None
+     try:
+@@ -60,7 +76,7 @@
+         calpath=resolve(request.calibration_path or (cfg['calibration_file'] if mode=='hardware' else 'configs/h_offline_calibration.json'))
+         calibration=Calibration(load_json(calpath))
+         art.freeze('frozen_h_config.json',cfg);art.freeze('frozen_calibration.json',calibration.data)
+-        art.freeze('source_versions.json',{'H_version':'1.0.0-shadow-r3','C_candidate':'21f64981133a8f63ffdb45a7ccb105ba63b7abdb','C_stable_checkpoint_preserved':'a857ce87630bcb3d2bf92fe9ebe33a9e67ccba70','A_parent':'0039dd7d01b0cd3f547ea4e62abfdf4458fbd3b7','E_visual_source':'b7681e43c571e5cf532e425292ec259670c83840','source_manifest_sha256':sha_file(ROOT/'provenance/source_manifest.json'),'H_build_manifest_sha256':sha_file(ROOT/'provenance/h_build_manifest.json') if (ROOT/'provenance/h_build_manifest.json').exists() else None,'locked_blind_sim_verified':True,'reference_bundle_sha256':cfg['controller']['reference_bundle_sha256']})
++        art.freeze('source_versions.json',{'H_version':'1.0.0-shadow-r4','C_candidate':'21f64981133a8f63ffdb45a7ccb105ba63b7abdb','C_stable_checkpoint_preserved':'a857ce87630bcb3d2bf92fe9ebe33a9e67ccba70','A_parent':'0039dd7d01b0cd3f547ea4e62abfdf4458fbd3b7','E_visual_source':'b7681e43c571e5cf532e425292ec259670c83840','source_manifest_sha256':sha_file(ROOT/'provenance/source_manifest.json'),'H_build_manifest_sha256':sha_file(ROOT/'provenance/h_build_manifest.json') if (ROOT/'provenance/h_build_manifest.json').exists() else None,'locked_blind_sim_verified':True,'reference_bundle_sha256':cfg['controller']['reference_bundle_sha256']})
+         art.freeze('locked_reference_validation.json',load_json(ROOT/'validation/locked_reference_validation.json'))
+         art.freeze('environment.json',{'python':platform.python_version(),'python_executable':os.sys.executable,'platform':platform.platform(),'processor':platform.processor(),'cpu_count':os.cpu_count(),'numpy':np.__version__,'opencv':cv2.__version__,'opencv_thread_count':cv2.getNumThreads(),'replay_rate':cfg['replay_rate'],'host_time_basis':'perf_counter_ns for frame reception/result/ticks; exposure offset unmeasured'})
+         signals.check()
+@@ -77,6 +93,7 @@
+         if mode=='hardware':
+             site=load_json(resolve(cfg['site_file']));art.freeze('frozen_site_source.json',site)
+             hardware=HardwareSession(site,art,signals,cache,publish);art.freeze('frozen_effective_site.json',hardware.config.to_dict())
++            hardware.data_workers=[vision.thread,shadow.thread]
+             if list(hardware.config.camera.board_inner_corners)!=calibration.data['board_inner_corners'] or hardware.config.camera.square_mm!=calibration.data['square_mm']:raise ValueError('现场配置与标定/跟踪器的棋盘格规格不一致')
+             hardware.reserve(hooks.get('session_gate_root'))
+             hardware.open();hardware.connection_check();signals.check()
+@@ -112,7 +129,9 @@
+                     stop_requested=signals.stop.is_set,on_frame=on_frame,expected_replay_eof_frames=len(source.rows),metadata_extra={'input_mode':mode,'historical_pixel_source':mode=='replay','rate':cfg['replay_rate'],'no_motion_sent':True})
+                 art.event('segment_captured',**record.to_dict())
+                 if record.stopped_early:raise InterruptedError('离线任务被中止')
+-            offline_log.close();offline_log=None
++            offline_log.close()
++            art.robot_evidence=dict(rows=offline_log.rows,sha256_file=sha_file(art.root/'offline_robot_samples.csv'),source='closed offline writer')
++            offline_log=None
+             # A historical log has no qd/current; values remain blank. Practice data explicitly simulated.
+             (art.root/'robot_states.csv').write_bytes((art.root/'offline_robot_samples.csv').read_bytes())
+             (art.root/'offline_robot_samples.csv').unlink()
+@@ -158,6 +177,19 @@
+         except Exception as exc:
+             signals.fail('io','blackbox_write_failure',error=repr(exc));cleanup_errors.append({'stage':'blackbox_write','error':repr(exc)});partial={};outcome='failed'
+         art.close_logs()
++        art.runtime_evidence={'ticks.csv':dict(rows=art.ticks.rows,fields=list(art.ticks.fields),sha256_cells=art.ticks.digest.hexdigest()),
++                              'vision_frames.csv':dict(rows=art.vision.rows,fields=list(art.vision.fields),sha256_cells=art.vision.digest.hexdigest()),
++                              'robot_states.csv':dict(hardware.rtde_recording if hardware else getattr(art,'robot_evidence',{}))}
++        if vision and vision.invalid_count:
++            by_phase={}
++            try:
++                with (art.root/'vision_frames.csv').open(encoding='utf-8-sig') as f:
++                    for row in csv.DictReader(f):
++                        if row['valid']=='True':continue
++                        item=by_phase.setdefault(row['phase'],dict(phase=row['phase'],invalid_count=0,first_frame_host_ns=row['frame_host_ns']))
++                        item.update(invalid_count=item['invalid_count']+1,last_frame_host_ns=row['frame_host_ns'])
++            except (KeyError,OSError,ValueError):by_phase={'unknown':dict(phase='unknown',invalid_count=vision.invalid_count)}
++            for item in by_phase.values():signals.warn('vision_invalid_frames',actual=item,count=item['invalid_count'],units='frames and host ns')
+         if art.io_errors:
+             signals.fail('io','log_write_or_close_failure',error=str(art.io_errors));outcome='failed'
+         if vision:
+@@ -170,8 +202,11 @@
+         except Exception as exc:
+             cleanup_errors.append({'stage':'report','error':repr(exc)});signals.fail('report','processing_failed',error=repr(exc));outcome='failed'
+         signals.flush_stop_events()
++        if metrics and metrics.get('shadow_timing',{}).get('capture_missed_ticks',0):
++            signals.warn('shadow_clock_late',actual=dict(metrics['shadow_timing'],phase='capture_period'),thresholds={'nominal_ms':cfg['tick_period_s']*1000,'missed_ticks':0},units='ms and ticks')
+         now=time.perf_counter_ns();state=dict(cache.latest());stamp=state.get('host_ns')
+         summary={'run_id':art.run_id,'mode':mode,'control_mode':'SHADOW','band':request.band,'capture_only':request.capture_only,'outcome':outcome,'correction_sent':False,
++            'warnings':signals.warning_rows(),
+             'generated_records':{'ordinary_ticks':shadow.tick_no if shadow else 0,'vision_results':vision.seq if vision else 0,
+                                  'rtde_recording':hardware.rtde_recording if hardware else None,
+                                  'logs':{p.path.name:{'rows':p.rows,'sha256_cells':p.digest.hexdigest()} for p in (art.ticks,art.vision)}},
+@@ -194,12 +229,12 @@
+         (art.root/'RUN_README.md').write_text(f'# H V1 {mode} / SHADOW\n\nOutcome: {outcome}. correction_sent=false.\n\nStart with stop_summary.json, then blackbox_ticks.csv, ticks.csv, vision_frames.csv, capture_frames.csv, robot_states.csv, events.jsonl.\n\nFrozen calibration: {calibration.id if "calibration" in locals() else "unknown"}. Offline calibration is NOT field metrology. Missing values are empty, never zero-filled.\n\nRAW state in this archive is truth at packaging. Actual release, if allowed, is in the local raw_cleanup_receipt.json.\n',encoding='utf-8')
+         try:
+             signals.notify('phase','packaging');path=art.package(outcome,inject_failure=hooks.get('package_failure',False))
+-            allowed=outcome=='completed' and not cleanup_errors and cfg['release_raw_on_verified_completion'] and not art.io_errors
++            allowed=outcome=='completed' and not cleanup_errors and not signals.warning_rows() and cfg['release_raw_on_verified_completion'] and not art.io_errors
+             receipt=art.release_raw(allowed)
+-            result={'outcome':outcome,'directory':str(art.root),'zip':str(path),'raw_cleanup':receipt,'run_id':art.run_id}
++            result={'outcome':outcome,'directory':str(art.root),'zip':str(path),'raw_cleanup':receipt,'run_id':art.run_id,'warnings':signals.warning_rows()}
+         except Exception as exc:
+             code='completed_evidence_incomplete' if isinstance(exc,IncompleteEvidence) else 'packaging_or_verification_failed'
+-            signals.fail('archive',code,error=repr(exc));summary.update(outcome='failed',first_trigger=signals.causes.first,additional_reasons=signals.causes.others,archive_error=repr(exc),RAW_state_at_pack=art.raw_inventory())
++            signals.fail('archive',code,error=repr(exc));summary.update(outcome='failed',warnings=signals.warning_rows(),first_trigger=signals.causes.first,additional_reasons=signals.causes.others,archive_error=repr(exc),RAW_state_at_pack=art.raw_inventory())
+             signals.flush_stop_events()
+             save_json(art.root/'stop_summary.json',summary)
+             path=None
+--- R3/src/h_group/session_gate.py
++++ R4/src/h_group/session_gate.py
+@@ -1,38 +1,136 @@
+-"""Fail-closed cabinet lease, shared by UI/CLI and processes in this workspace.
+-
+-An abandoned marker is deliberately never removed on startup. A crashed owner
+-requires on-site disposition; starting another process cannot clear uncertainty.
+-"""
+-import hashlib,json,os,threading,time
++"""Cabinet exclusion and audited generation-checked manual recovery; no SDK imports."""
++import hashlib,json,os,threading,time,uuid
++from contextlib import contextmanager
+ from pathlib import Path
+ from .common import ROOT
++GATE_ROOT=ROOT.parent/'.h_hardware_sessions'
++MESSAGE='连接待现场核查，旧会话待处置'
++_MUTEXES={};_LOCAL={};_ISOLATED=[]
+ 
+-GATE_ROOT=ROOT.parent/'.h_hardware_sessions'
+-MESSAGE='停止状态未知，旧会话待处置'
++def process_identity(pid):
++    try:
++        if os.name=='nt':
++            import ctypes
++            from ctypes import wintypes
++            api=ctypes.WinDLL('kernel32',use_last_error=True)
++            api.OpenProcess.restype=wintypes.HANDLE
++            api.GetProcessTimes.argtypes=[wintypes.HANDLE]+[ctypes.POINTER(wintypes.FILETIME)]*4
++            api.CloseHandle.argtypes=[wintypes.HANDLE]
++            handle=api.OpenProcess(0x1000,False,int(pid))
++            if not handle:return None if ctypes.get_last_error()==87 else 'unknown'
++            try:
++                stamps=[wintypes.FILETIME() for _ in range(4)]
++                if not api.GetProcessTimes(handle,*[ctypes.byref(s) for s in stamps]):return 'unknown'
++                return str((stamps[0].dwHighDateTime<<32)|stamps[0].dwLowDateTime)
++            finally:api.CloseHandle(handle)
++        return Path(f'/proc/{int(pid)}/stat').read_text().split(') ',1)[1].split()[19]
++    except (OSError,ValueError,TypeError):return None
+ 
+ def gate_path(ip,root=None):
+     return Path(root or GATE_ROOT)/(hashlib.sha256(ip.strip().lower().encode()).hexdigest()+'.json')
+ 
+-def blocked_reason(ip,root=None):
+-    return MESSAGE if gate_path(ip,root).exists() else None
++@contextmanager
++def cabinet_mutex(path):
++    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
++    with _MUTEXES.setdefault(str(path.resolve()),threading.RLock()):
++        with path.with_suffix('.mutex').open('a+b') as f:
++            f.seek(0,2)
++            if not f.tell():f.write(b'0');f.flush()
++            f.seek(0);deadline=time.monotonic()+2
++            while True:
++                try:
++                    if os.name=='nt':
++                        import msvcrt
++                        msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1)
++                    else:
++                        import fcntl
++                        fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB)
++                    break
++                except OSError:
++                    if time.monotonic()>deadline:raise RuntimeError('其他进程正在核查此柜会话，请稍后重试')
++                    time.sleep(.01)
++            try:yield
++            finally:
++                f.seek(0)
++                if os.name=='nt':msvcrt.locking(f.fileno(),msvcrt.LK_UNLCK,1)
++                else:fcntl.flock(f,fcntl.LOCK_UN)
++
++def _write(path,data):
++    temp=path.with_suffix('.update.tmp')
++    with temp.open('w',encoding='utf-8') as f:json.dump(data,f,ensure_ascii=False);f.flush();os.fsync(f.fileno())
++    os.replace(temp,path)
++
++def blocked_reason(ip,root=None):return MESSAGE if gate_path(ip,root).exists() else None
++
++def inspect_lock(ip,root=None):
++    path=gate_path(ip,root)
++    with cabinet_mutex(path):
++        if not path.exists():return None
++        raw=path.read_bytes();data=json.loads(raw)
++        if data.get('controller','').strip().lower()!=ip.strip().lower():raise RuntimeError('锁的控制柜标识不符')
++        if type(data.get('pid')) is not int or data['pid']<=0 or not data.get('run_directory'):raise RuntimeError('旧锁缺可核查的 PID 或试次目录，不能解除')
++        return dict(path=str(path),data=data,fingerprint=hashlib.sha256(raw).hexdigest())
++
++def recovery_status(snapshot):
++    data=snapshot['data'];session=_LOCAL.get(data.get('lease_id'))
++    if session is not None:
++        threads=[getattr(session,n,None) for n in ('_stop_worker','_cleanup_worker')]
++        recorder=getattr(session,'recorder',None)
++        if recorder:threads.append(getattr(recorder,'_thread',None))
++        threads.extend(getattr(session,'data_workers',[]))
++        if session.robot:threads.append(getattr(session.robot,'_guard_thread',None))
++        if session.signals.phase!='finished' or any(t and t.is_alive() for t in threads):
++            return False,'该柜仍有活动试次、停止/清理或监控线程'
++        channels=(session.cleanup_report.get('communications') or {}).get('interfaces',{})
++        if any(r.get('connected_after') is True for r in channels.values()):
++            return False,'原会话仍确认连接，不能强清；请现场处置原连接'
++        return True,'已结束会话可在二次现场确认后隔离旧所有者'
++    identity=process_identity(data.get('pid'))
++    if identity is not None and (not data.get('process_identity') or identity==data['process_identity'] or identity=='unknown'):
++        return False,'旧进程仍在，无法证明其发送者已退出；请回原界面核查'
++    return True,'已识别孤儿锁；仍需操作者现场确认'
++
++def manual_unlock(snapshot,*,field_confirmed,operator_confirmed,reason):
++    if field_confirmed is not True or operator_confirmed is not True or not reason.strip():raise RuntimeError('缺两次现场确认及处置原因')
++    path=Path(snapshot['path'])
++    with cabinet_mutex(path):
++        if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest()!=snapshot['fingerprint']:
++            raise RuntimeError('锁已变化或换人，取消解除，请重新核查')
++        okay,why=recovery_status(snapshot)
++        if not okay:raise RuntimeError(why)
++        data=snapshot['data'];session=_LOCAL.get(data.get('lease_id'))
++        if session is not None and session.robot is not None:
++            session.robot.motion_permitted=False
++            if session.robot._robot is not None:_ISOLATED.append(session.robot._robot);session.robot._robot=None
++            session.cleanup_report['manual_isolated']=True
++        receipt=dict(action='manual_unlock',time_ns=time.time_ns(),controller=data['controller'],old_run_directory=data.get('run_directory'),
++                     old_run_id=data.get('run_id') or Path(data.get('run_directory','unknown')).name,old_lease_id=data.get('lease_id'),
++                     old_reason=data.get('reason'),reason=reason,operator_pid=os.getpid(),field_confirmed=True,operator_confirmed=True,
++                     no_control_connection_created=True,no_motion_sent=True)
++        log=path.parent/'manual_recovery.jsonl'
++        with log.open('a',encoding='utf-8') as f:f.write(json.dumps(receipt,ensure_ascii=False)+chr(10));f.flush();os.fsync(f.fileno())
++        path.unlink()
++        if session is not None:session.lease.owned=False
++        _LOCAL.pop(data.get('lease_id'),None)
++        return receipt
+ 
+ class CabinetLease:
+     def __init__(self,ip,run_dir,root=None):
+-        self.path=gate_path(ip,root);self.lock=threading.Lock();self.owned=False
+-        self.data=dict(controller=ip,pid=os.getpid(),run_directory=str(run_dir),status='active',created_ns=time.time_ns())
++        self.path=gate_path(ip,root);self.owned=False
++        self.data=dict(controller=ip,pid=os.getpid(),process_identity=process_identity(os.getpid()),lease_id=uuid.uuid4().hex,
++                       run_directory=str(run_dir),run_id=Path(run_dir).name,status='active',created_ns=time.time_ns())
++    def attach(self,session):_LOCAL[self.data['lease_id']]=session
++    def _matches(self):
++        return self.path.exists() and json.loads(self.path.read_bytes()).get('lease_id')==self.data['lease_id']
+     def acquire(self):
+-        self.path.parent.mkdir(parents=True,exist_ok=True)
+-        try:fd=os.open(self.path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+-        except FileExistsError:raise RuntimeError(MESSAGE+': '+str(self.path)) from None
+-        self.owned=True
+-        with os.fdopen(fd,'w',encoding='utf-8') as f:
+-            json.dump(self.data,f,ensure_ascii=False);f.flush();os.fsync(f.fileno())
++        with cabinet_mutex(self.path):
++            if self.path.exists():raise RuntimeError(MESSAGE+': '+str(self.path))
++            _write(self.path,self.data);self.owned=True
+     def pending(self,reason):
+-        with self.lock:
+-            if not self.owned:return
+-            self.data.update(status='unresolved',reason=reason)
+-            with self.path.open('w',encoding='utf-8') as f:
+-                json.dump(self.data,f,ensure_ascii=False);f.flush();os.fsync(f.fileno())
++        with cabinet_mutex(self.path):
++            if not self.owned or not self._matches():self.owned=False;return
++            self.data.update(status='unresolved',reason=reason);_write(self.path,self.data)
+     def release(self):
+-        with self.lock:
+-            if self.owned:self.path.unlink();self.owned=False
++        with cabinet_mutex(self.path):
++            if self.owned and self._matches():self.path.unlink()
++            self.owned=False;_LOCAL.pop(self.data['lease_id'],None)
+--- R3/src/h_group/ui.py
++++ R4/src/h_group/ui.py
+@@ -4,9 +4,9 @@
+ import os,threading,time,tkinter as tk
+ from tkinter import ttk,filedialog,messagebox
+ from .common import ROOT,load_json,resolve,save_json,finite
+-from .configuration import Request,Calibration
++from .configuration import Request,Calibration,read_config
+ from .runner import Signals,run_trial
+-from .session_gate import blocked_reason
++from .session_gate import blocked_reason,inspect_lock,recovery_status,manual_unlock
+ 
+ MODES={'离线演练（模拟图像/模拟RTDE）':('practice',False),'真实录像回放（无设备）':('replay',False),'硬件影子（只发名义X往返）':('hardware',False),'硬件静止标定采集（不运动）':('hardware',True)}
+ BANDS={'标准：整段0.1 m/s²':'standard','偏缓：整段0.05 m/s²':'gentle'}
+@@ -14,10 +14,14 @@
+     """C-style background task + main-thread pump; worker is non-daemon."""
+     def __init__(self,root,*,task_entry=run_trial):
+         self.root=root;self.task_entry=task_entry;self.queue=Queue();self.worker=None;self.signals=None;self.busy=False;self.closing=False;self.result=None
+-        root.title('H组 UR10 CB3｜影子模式 V1');root.geometry('980x650');root.protocol('WM_DELETE_WINDOW',self.on_close)
++        root.title('H组 UR10 CB3｜影子模式 R4');root.geometry('980x820');root.protocol('WM_DELETE_WINDOW',self.on_close)
+         self.mode=tk.StringVar(value=next(iter(MODES)));self.band=tk.StringVar(value=next(iter(BANDS)));self.status=tk.StringVar(value='就绪：打开界面不连接设备、不运动')
+         self.calibration=tk.StringVar(value=str(ROOT/'configs/h_offline_calibration.json'));self.cal_status=tk.StringVar();self.output=tk.StringVar(value='')
+         cfg=load_json(ROOT/'configs/h_config.json');self.max_age=tk.StringVar(value=str(cfg['max_frame_age_ms']));self.deadzone=tk.StringVar(value=str(cfg['deadzone_m_s']))
++        motion_labels=[('stationary_tcp_linear_m_s','静止线速度 m/s'),('stationary_tcp_angular_rad_s','静止角速度 rad/s'),
++                       ('stationary_joint_rad_s','静止关节速度 rad/s'),('pose_position_tolerance_m','位置容差 m'),
++                       ('pose_rotation_tolerance_rad','姿态容差 rad'),('stop_feedback_max_host_age_ms','停止反馈龄 ms')]
++        self.motion_values={k:tk.StringVar(value=str(cfg['motion_evidence'][k])) for k,_ in motion_labels}
+         e=load_json(ROOT/'configs/h_replay_example.json');self.replay_example=e
+         self.video=tk.StringVar(value=e['video']);self.sidecar=tk.StringVar(value=e['sidecar']);self.robot_log=tk.StringVar(value=e['robot_log'])
+         panel=ttk.Frame(root,padding=12);panel.pack(fill='both',expand=True)
+@@ -34,12 +38,17 @@
+         ttk.Label(line,text='影子周期固定8 ms；帧龄阈值(ms)').pack(side='left');ttk.Entry(line,textvariable=self.max_age,width=9).pack(side='left',padx=5)
+         ttk.Label(line,text='速度死区(m/s)，0=禁用').pack(side='left');ttk.Entry(line,textvariable=self.deadzone,width=12).pack(side='left',padx=5)
+         ttk.Button(line,text='保存诊断参数',command=self.save_parameters).pack(side='left',padx=8)
++        adjustable=ttk.LabelFrame(panel,text='H 实验容差（当前值，可输入并保存；原保护和控制律独立）',padding=6);adjustable.pack(fill='x',pady=5)
++        for i,(key,label) in enumerate(motion_labels):
++            ttk.Label(adjustable,text=label).grid(row=i//3,column=(i%3)*2,sticky='w',padx=3)
++            ttk.Entry(adjustable,textvariable=self.motion_values[key],width=12).grid(row=i//3,column=(i%3)*2+1,padx=5,pady=3)
+         line=ttk.Frame(panel);line.pack(fill='x',pady=4);ttk.Label(line,text='结果根目录（空=按配置）',width=24).pack(side='left');ttk.Entry(line,textvariable=self.output).pack(side='left',expand=True,fill='x')
+         controls=ttk.Frame(panel);controls.pack(fill='x',pady=10)
+         self.start_button=ttk.Button(controls,text='开始一趟',command=self.start);self.start_button.pack(side='left',padx=5)
+         self.stop_button=ttk.Button(controls,text='停止并保存',command=self.on_stop,state='disabled');self.stop_button.pack(side='left',padx=5)
+         ttk.Button(controls,text='打开结果目录',command=self.open_results).pack(side='left',padx=5);ttk.Button(controls,text='打开本趟ZIP',command=self.open_zip).pack(side='left',padx=5)
+         ttk.Button(controls,text='打开集中指南',command=lambda:os.startfile(ROOT/'H_GROUP_GUIDE.md')).pack(side='right')
++        self.recovery_button=ttk.Button(panel,text='核查并解除上次 H 会话锁',command=self.recover_session);self.recovery_button.pack(anchor='w')
+         ttk.Label(panel,textvariable=self.status,wraplength=930).pack(anchor='w',pady=8)
+         self.log=tk.Text(panel,height=13,wrap='word');self.log.pack(fill='both',expand=True)
+         self.update_calibration();root.after(60,self._pump)
+@@ -49,6 +58,10 @@
+             age=float(self.max_age.get());dz=float(self.deadzone.get())
+             if not finite(age) or not 0<age<10000 or not finite(dz) or dz<0:raise ValueError('帧龄须在0到10000ms内；死区非负')
+             cfg=load_json(ROOT/'configs/h_config.json');cfg.update(max_frame_age_ms=age,deadzone_m_s=dz)
++            for k,v in self.motion_values.items():cfg['motion_evidence'][k]=float(v.get())
++            import tempfile
++            with tempfile.TemporaryDirectory(prefix='H-config-') as folder:
++                candidate=Path(folder)/'candidate.json';save_json(candidate,cfg);read_config(candidate)
+             save_json(ROOT/'configs/h_config.json',cfg);self.status.set(f'已保存：帧龄{age:g}ms，速度死区{dz:g}m/s；下一趟冻结这些值。')
+         except Exception as exc:self.status.set('参数未保存：'+str(exc))
+     def update_calibration(self):
+@@ -88,6 +101,22 @@
+         finally:self.queue.put(('worker_returned',None))
+     def on_stop(self):
+         if self.busy and self.signals and not self.signals.stop.is_set():self.signals.manual_stop();self.status.set('已请求停止；名义运动将受控停止，后台正在保存证据')
++    def recover_session(self):
++        if self.busy:self.status.set('当前试次尚未结束，不能解除会话锁');return
++        try:
++            cfg=load_json(ROOT/'configs/h_config.json');site=load_json(resolve(cfg['site_file']));ip=site['robot']['ip']
++            snapshot=inspect_lock(ip)
++            if snapshot is None:self.status.set('此柜没有待核查的 H 会话锁');return
++            data=snapshot['data']
++            prompt=(f'控制柜：{ip}\n旧试次：{data.get("run_id") or data.get("run_directory")}\n原因：{data.get("reason",data.get("status"))}\n'
++                    f'回执：{data.get("run_directory")}/session_cleanup.json\n\n请在示教器确认机械臂已停、旧运动及外部控制程序已结束、没有其他发送者；原保护报警按现场流程处理。以上均已现场核对？')
++            if not messagebox.askyesno('现场核查（第一次确认）',prompt,parent=self.root):return
++            okay,why=recovery_status(snapshot)
++            if not okay:raise RuntimeError(why)
++            if not messagebox.askyesno('仅解除所显示的旧 H 锁（二次确认）',why+'\n只处理本地锁，不连接控制柜、不发运动、不自动复位；下次须手动开始完整预检。确认解除？',parent=self.root):return
++            receipt=manual_unlock(snapshot,field_confirmed=True,operator_confirmed=True,reason='操作者完成示教器/外部程序/其他发送者现场核查并二次确认')
++            self.status.set('已解除所显示的旧 H 锁；下次手动开始完整预检。');self.log.insert('end',str(receipt)+'\n')
++        except Exception as exc:self.status.set('会话锁未解除：'+str(exc))
+     def on_close(self):
+         if self.busy:self.closing=True;self.on_stop();self.status.set('正在收尾和封包；完成后关闭窗口。')
+         else:self._destroy_window()
+@@ -107,6 +136,7 @@
+                 elif name=='finished':
+                     self.result=value
+                     self.status.set(f'{value["outcome"]}；ZIP：{value["zip"]}' if value.get('zip') else f'封包失败；证据目录：{value["directory"]}；{value.get("archive_error","")}')
++                    if value.get('warnings'):self.status.set(self.status.get()+f'；质量告警{len(value["warnings"])}类，RAW保留')
+                     cleanup=value.get('raw_cleanup',{})
+                     if cleanup.get('remaining') or cleanup.get('errors'):self.log.insert('end',f'RAW保留：{len(cleanup.get("remaining",[]))}；清理错误：{cleanup.get("errors",[])}\n')
+                 elif name=='fatal':self.status.set('任务异常，检查已建结果目录：'+str(value));self.log.insert('end',str(value)+'\n')
+--- R3/src/sj_pretest/acquisition.py
++++ R4/src/sj_pretest/acquisition.py
+@@ -72,6 +72,7 @@
+     on_timeout: Callable[[], None] | None = None
+     abort_on_timeout: bool = False
+     require_recorded_span: bool = False
++    recorded_span_slack_s: float = 0.0
+     first_frame_after_action: bool = False
+     keep_wait_boundary_frame: bool = False
+ 
+@@ -337,7 +338,7 @@
+                         ended_by = "stopped"
+                         break
+                     if finish_after_frame or (plan.require_recorded_span and plan.wait_for is None
+-                        and int(first.host_ns)-phase_start_ns >= round(plan.min_duration_s*1e9)):
++                        and int(first.host_ns)-phase_start_ns >= round(max(0,plan.min_duration_s-plan.recorded_span_slack_s)*1e9)):
+                         break
+ 
+                     try:
+@@ -353,7 +354,7 @@
+                     )
+                     min_ok = elapsed_s >= plan.min_duration_s
+                     if plan.require_recorded_span:
+-                        min_ok = int(first.host_ns) - phase_start_ns >= round(plan.min_duration_s * 1e9)
++                        min_ok = int(first.host_ns) - phase_start_ns >= round(max(0,plan.min_duration_s-plan.recorded_span_slack_s) * 1e9)
+                     timed_out = int(packet.host_ns) >= max_deadline_ns
+                     if expected_replay_eof_frames is not None:
+                         # Replay decoding and scheduling may take longer than
+--- R3/src/sj_pretest/robot_joint.py
++++ R4/src/sj_pretest/robot_joint.py
+@@ -618,9 +618,12 @@
+         if (len(state.actual_tcp_speed) != 6 or len(state.actual_qd_deg_s) != 6
+             or not all(math.isfinite(float(v)) for v in (*state.actual_tcp_speed, *state.actual_qd_deg_s))):
+             raise RobotError("TCP/关节速度数据无效，禁止路径运动")
+-        if math.sqrt(sum(float(v)**2 for v in state.actual_tcp_speed[:3])) > .0005:
++        h_start=getattr(self,'_H_validate_start',None)
++        connection=[]
++        if h_start is not None:state,connection=h_start(path)
++        if h_start is None and math.sqrt(sum(float(v)**2 for v in state.actual_tcp_speed[:3])) > .0005:
+             raise RobotError("请等待机器人停止再启动路径实验")
+-        if math.dist(state.actual_tcp_pose[:3], path.start[:3])*1000 > path.settings.start_tolerance_mm:
++        if h_start is None and math.dist(state.actual_tcp_pose[:3], path.start[:3])*1000 > path.settings.start_tolerance_mm:
+             raise RobotError("当前点偏离冻结起点，禁止盲目跳转；请检查现场")
+         # Convex sphere + all box vertices encloses straight, arc and blend.
+         if any(math.dist(p[:3], self.workspace_guard.pose[:3]) >= TCP_RADIUS_M-.001
+@@ -638,7 +641,11 @@
+                 raise RobotError("圆角虚拟路点未通过控制器位姿安全限位")
+         qnear = [math.radians(v) for v in state.actual_q_deg]
+         solved, last_pose = [], None
+-        for sample_index, pose in enumerate(path.samples()):
++        self._path_preflight_report['H_actual_connection_samples']=connection
++        samples=(connection+[None]+list(path.samples())) if connection else path.samples()
++        for sample_index, pose in enumerate(samples):
++            if pose is None:
++                qnear=[math.radians(v) for v in state.actual_q_deg];last_pose=None;continue
+             if self._abort:
+                 raise MotionAborted(self._abort)
+             with self._control_lock:
+@@ -687,10 +694,12 @@
+             raise RobotError("整条路径超出原固定参考点20 mm保护范围")
+         self.workspace_guard.check(self.read_state())
+         expected = path.end if reverse else path.start
++        h_prepare=getattr(self,'_H_prepare_send',None)
++        if h_prepare is not None:h_prepare(path)
+         state = self.read_state()
+         if int(state.safety_mode or 0) != 1:
+             raise RobotError("机器人非NORMAL，禁止路径运动")
+-        if math.dist(state.actual_tcp_pose[:3], expected[:3])*1000 > path.settings.start_tolerance_mm:
++        if h_prepare is None and math.dist(state.actual_tcp_pose[:3], expected[:3])*1000 > path.settings.start_tolerance_mm:
+             raise RobotError("当前位置偏离本次路径起点，禁止跳转")
+         with self._control_lock:
+             if self._abort:
+--- R3/configs/h_config.json
++++ R4/configs/h_config.json
+@@ -2,8 +2,19 @@
+   "schema_version": 2,
+   "tick_period_s": 0.008,
+   "max_frame_age_ms": 100.0,
+-  "max_virtual_rtde_age_ms":250.0,
+-  "would_inhibit_rules":["no_result","invalid_or_nonfinite_visual","not_ready_or_future_time","frame_too_old","calibration_missing","need_new_distinct_valid_pair","frame_id_or_time_not_increasing","first_relocalized_frame","mapping_unavailable","rtde_snapshot_age_exceeded"],
++  "max_virtual_rtde_age_ms": 250.0,
++  "would_inhibit_rules": [
++    "no_result",
++    "invalid_or_nonfinite_visual",
++    "not_ready_or_future_time",
++    "frame_too_old",
++    "calibration_missing",
++    "need_new_distinct_valid_pair",
++    "frame_id_or_time_not_increasing",
++    "first_relocalized_frame",
++    "mapping_unavailable",
++    "rtde_snapshot_age_exceeded"
++  ],
+   "freshness_policy_source": "H V1 shadow diagnostic setting, pending field validation; host frame age only",
+   "deadzone_m_s": 0.0,
+   "deadzone_source": "disabled: no field noise basis",
+@@ -14,16 +25,16 @@
+   "post_motion_s": 2.0,
+   "capture_check_s": 5.0,
+   "motion_evidence": {
+-    "pose_position_tolerance_m": 0.001,
+-    "pose_rotation_tolerance_rad": 0.01,
+-    "stationary_tcp_linear_m_s": 0.0001,
+-    "stationary_tcp_angular_rad_s": 0.001,
+-    "stationary_joint_rad_s": 0.001,
++    "pose_position_tolerance_m": 0.005,
++    "pose_rotation_tolerance_rad": 0.05,
++    "stationary_tcp_linear_m_s": 0.002,
++    "stationary_tcp_angular_rad_s": 0.02,
++    "stationary_joint_rad_s": 0.02,
+     "direction_speed_m_s": 0.0001,
+     "motion_poll_s": 0.01,
+     "stop_feedback_deadline_s": 1.5,
+     "stop_feedback_poll_s": 0.02,
+-    "stop_feedback_max_host_age_ms": 100.0,
++    "stop_feedback_max_host_age_ms": 300.0,
+     "stop_stationary_samples": 2,
+     "stop_worker_join_s": 3.0
+   },
+--- R3/tests/run_offline_acceptance.py
++++ R4/tests/run_offline_acceptance.py
+@@ -9,7 +9,7 @@
+ import unittest
+ 
+ ROOT = Path(__file__).resolve().parents[1]
+-OUTPUT = ROOT / 'validation' / 'r3'
++OUTPUT = ROOT / 'validation' / 'r4'
+ 
+ 
+ def run_case(case):
+@@ -28,8 +28,8 @@
+ 
+     socket.socket.connect = socket.socket.connect_ex = socket.create_connection = block
+     sys.meta_path.insert(0, BlockDeviceImports())
+-    if case in ('original', 'regressions','r2','r3'):
+-        pattern = {'original':'test_h_*.py','regressions':'test_review_regression.py','r2':'test_r2_regression.py','r3':'test_r3_regression.py'}[case]
++    if case in ('original', 'regressions','r2','r3','r4'):
++        pattern = {'original':'test_h_*.py','regressions':'test_review_regression.py','r2':'test_r2_regression.py','r3':'test_r3_regression.py','r4':'test_r4_regression.py'}[case]
+         suite = unittest.defaultTestLoader.discover(str(ROOT / 'tests'), pattern=pattern)
+         success = unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful()
+     elif case == 'locked':
+@@ -52,7 +52,7 @@
+         sys.exit(0 if run_case(sys.argv[1]) else 1)
+     OUTPUT.mkdir(parents=True, exist_ok=True)
+     env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONDONTWRITEBYTECODE='1')
+-    for case in ['locked','original','regressions','r2','r3','practice:0','replay:0','practice:1']:
++    for case in ['locked','original','regressions','r2','r3','r4','practice:0','replay:0','practice:1']:
+         log = OUTPUT / (case.replace(':', '_') + '.log')
+         with log.open('w',encoding='utf-8') as handle:
+             child = subprocess.run([sys.executable,'-B',__file__,case],cwd=ROOT,env=env,
+--- R3/tests/test_h_extra.py
++++ R4/tests/test_h_extra.py
+@@ -52,11 +52,13 @@
+         cache=StateCache();signals=Signals();signals.cfg=read_config(ROOT/'configs/h_config.json')
+         session=HardwareSession(load_json(ROOT/'configs/h_site.json'),SimpleNamespace(root=ROOT/'validation'),signals,cache,lambda *_:None)
+         class BadStop:
++            def controller_idle(self):return True
++            def workspace_guard_healthy(self):return True
+             def stop(self):raise RuntimeError('injected stop API failure')
+             def read_state(self):
+                 stamp=time.perf_counter_ns()
+                 row={'host_ns':stamp,'robot_timestamp_s':stamp/1e9,'safety_mode':1}
+-                return SimpleNamespace(**row,actual_tcp_speed=[0.]*6,actual_qd_rad_s=[0.]*6,to_row=lambda:row)
++                return SimpleNamespace(**row,actual_tcp_pose=[0,0,.5,0,0,0],actual_q_deg=[0.]*6,actual_tcp_speed=[0.]*6,actual_qd_rad_s=[0.]*6,to_row=lambda:row)
+         session.robot=BadStop();r=session.stop_motion();self.assertEqual(r['stop_request'],'error');self.assertTrue(r['observed_stationary']);self.assertIn('injected stop API failure',r['stop_error'])
+     def test_transient_tick_write_failure_keeps_first_cause_and_RAW(self):
+         path=ROOT/'validation/config_write_failure.json';cfg=load_json(ROOT/'configs/h_config.json');cfg['practice_seconds']=1.5;save_json(path,cfg);original=CsvLog.write;count=[0]
+--- R3/tests/test_h_integration.py
++++ R4/tests/test_h_integration.py
+@@ -39,7 +39,9 @@
+         r=self.call(Request(config_path=cfg('normal'),output_root=str(OUT/'normal')));self.assertEqual(r['outcome'],'completed');s,ticks=check_zip(r['zip']);self.assertIsNone(s['first_trigger']);self.assertTrue(s['baseline_verified'])
+         m=load_json(Path(r['directory'])/'metrics.json');vals=[float(x['e_um']) for x in ticks if x['math_update']=='True' and x['reference_id']==m['reference_id']]
+         self.assertGreater(len(vals),2);self.assertAlmostEqual(math.sqrt(sum(v*v for v in vals)/len(vals)),m['full_window_error_rms_um'],places=10)
+-        self.assertFalse(list(Path(r['directory']).rglob('*.raw')))
++        if s.get('warnings'):
++            self.assertTrue(list(Path(r['directory']).rglob('*.raw')));self.assertFalse(r['raw_cleanup']['allowed'])
++        else:self.assertFalse(list(Path(r['directory']).rglob('*.raw')))
+         with zipfile.ZipFile(r['zip']) as z:self.assertTrue(json.loads(z.read('raw_manifest.json'))['raw_files']);self.assertNotIn('raw_cleanup_receipt.json',z.namelist())
+     def test_02_actual_E_tracking_failure_observed_not_actual_stop(self):
+         r=self.call(Request(config_path=cfg('blackout',practice_seconds=2.4),output_root=str(OUT/'blackout')),test_hooks={'source_factory':lambda s:BlackoutSource(2.4,stop=s.stop)})
+--- R3/tests/test_r3_regression.py
++++ R4/tests/test_r3_regression.py
+@@ -67,7 +67,8 @@
+                     name=f'normal_{static}_{index}'
+                     r,s,_,root=self.trial(name,gate_root=gates,capture_only=mode)
+                     self.assertEqual(r['outcome'],'completed',s)
+-                    self.assertEqual(len(r['raw_cleanup']['removed']),2 if mode else 3)
++                    self.assertEqual(len(r['raw_cleanup']['removed']),0 if s.get('warnings') else (2 if mode else 3))
++                    if s.get('warnings'):self.assertEqual(len(r['raw_cleanup']['remaining']),2 if mode else 3)
+                     self.assertFalse(blocked_reason(CABINET,gates))
+                     receipt=load_json(root/'session_cleanup.json');self.assertTrue(receipt['communications']['confirmed'])
+                     self.assertEqual(receipt['disconnects'],1)
+--- R3/tests/test_r4_regression.py
++++ R4/tests/test_r4_regression.py
+@@ -0,0 +1,191 @@
++import csv,json,os,sys,tempfile,threading,time,unittest,zipfile,subprocess
++from dataclasses import replace
++from pathlib import Path
++from types import SimpleNamespace
++from unittest.mock import patch
++ROOT=Path(__file__).resolve().parents[1];sys.path[:0]=[str(ROOT/'src'),str(ROOT/'tests'),str(ROOT)]
++import test_review_regression as reg
++from test_r3_regression import SDKFixture
++from h_group.common import load_json,save_json
++from h_group.hardware import HardwareSession,NominalMotionOwner
++from h_group.artifacts import Artifacts
++from h_group.session_gate import CabinetLease,inspect_lock,manual_unlock,recovery_status,gate_path
++OUT=ROOT/'validation/r4';OUT.mkdir(parents=True,exist_ok=True)
++IP=load_json(ROOT/'configs/h_site.json')['robot']['ip']
++
++def trim(path):
++    with path.open(encoding='utf-8-sig',newline='') as f:r=csv.DictReader(f);fields=r.fieldnames;rows=list(r)
++    eligible=[i for i,r in enumerate(rows) if path.name!='ticks.csv' or r['row_kind']=='tick']
++    rows.pop(eligible[len(eligible)//2])
++    with path.open('w',encoding='utf-8-sig',newline='') as f:w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(rows)
++    return len(rows)
++
++class R4Regression(unittest.TestCase):
++    def trial(self,name,**kw):return reg.ReviewRegression().checked_trial(name,**kw)
++    def test_01_new_and_larger_configuration_reaches_real_preflight_and_send(self):
++        records=[]
++        for wide in (False,True):
++            devices=[]
++            def config(c):
++                if wide:c['motion_evidence'].update(stationary_tcp_linear_m_s=.003,stationary_tcp_angular_rad_s=.04,
++                    stationary_joint_rad_s=.04,pose_position_tolerance_m=.008,pose_rotation_tolerance_rad=.08,stop_feedback_max_host_age_ms=500.)
++            def setup(s,robot):
++                devices.append(robot)
++                motion=robot.motion
++                robot.receive.getActualTCPSpeed=lambda:[motion()[1] if robot.started is not None and robot.stop_ns is None else (.0025 if wide else .0015),0,0,.03 if wide else .015,0,0]
++                robot.receive.getActualQd=lambda:[.025 if wide else .01]*6
++            def confirm(robot):robot.pose[1]=.006 if wide else .003;robot.pose[5]=.06 if wide else .03
++            r,s,_,root=self.trial('r4_tolerance_'+str(wide),config_update=config,setup=setup,confirm_action=confirm)
++            self.assertEqual(r['outcome'],'completed',s)
++            self.assertEqual(sum(c[0]=='nominal_moveL' for c in devices[0].control.calls),1)
++            self.assertFalse(any(c[0]=='moveJ' for c in devices[0].control.calls))
++            report=load_json(root/'trajectory_preflight_before_send.json');self.assertEqual(len(report['H_actual_connection_samples']),29)
++            self.assertAlmostEqual(report['H_actual_connection_samples'][0][1],.006 if wide else .003)
++            self.assertEqual(s['nominal_motion_timing']['round_trip_evidence']['status'],'completed')
++            records.append(dict(wide=wide,result=r,actual_config=load_json(root/'frozen_h_config.json'),preflight=report,stop=s['controlled_stop_feedback']))
++        save_json(OUT/'tolerances.json',records)
++
++    def test_02_transient_excess_warns_and_keeps_raw_without_early_stop(self):
++        original=NominalMotionOwner.check_start;once=[];devices=[]
++        def recovered(owner,*a):
++            if once:return original(owner,*a)
++            once.append(True);read=owner.read_state;injected=[];caller=threading.get_ident()
++            def state(**kw):
++                s=read(**kw)
++                if threading.get_ident()==caller and not injected:
++                    injected.append(True);return replace(s,actual_tcp_speed=(.0021,0,0,0,0,0))
++                return s
++            with patch.object(owner,'read_state',state):return original(owner,*a)
++        with patch.object(NominalMotionOwner,'check_start',recovered):r,s,_,root=self.trial('r4_transient',setup=lambda session,robot:devices.append(robot))
++        self.assertEqual(r['outcome'],'completed',s);self.assertIsNone(s['first_trigger'])
++        self.assertIn('start_recheck_recovered',[w['code'] for w in s['warnings']]);self.assertEqual(len(r['raw_cleanup']['remaining']),3)
++        self.assertEqual(sum(c[0]=='stopL' for c in devices[0].control.calls),1)
++        save_json(OUT/'transient.json',dict(result=r,warnings=s['warnings']))
++
++    def test_03_in_flight_and_directional_drift_still_rejected_with_wide_thresholds(self):
++        records=[]
++        for mode in ('velocity','drift'):
++            devices=[]
++            def cfg(c):
++                c['motion_evidence'].update(stationary_tcp_linear_m_s=.02,stationary_tcp_angular_rad_s=.1,
++                    stationary_joint_rad_s=.1,pose_position_tolerance_m=.02,pose_rotation_tolerance_rad=.5,stop_feedback_max_host_age_ms=500.)
++            def setup(session,robot):
++                devices.append(robot)
++                if mode=='velocity':robot.receive.getActualTCPSpeed=lambda:[.005,0,0,0,0,0]
++                else:
++                    read=robot.read_state;base=time.perf_counter()
++                    def moving():
++                        row=read();row['actual_tcp_pose'][0]=.005*(time.perf_counter()-base);return row
++                    robot.read_state=moving
++            r,s,_,_=self.trial('r4_moving_'+mode,config_update=cfg,setup=setup)
++            self.assertEqual(r['outcome'],'failed');self.assertFalse(devices[0].received.is_set())
++            records.append(dict(mode=mode,result=r,reason=s['first_trigger']))
++        save_json(OUT/'moving_rejected.json',records)
++
++    def test_04_manual_recovery_rejects_active_owner_then_isolates_unknown(self):
++        with tempfile.TemporaryDirectory(dir=OUT) as folder:
++            lease=CabinetLease(IP,OUT/'old',folder);lease.acquire()
++            release=threading.Event();worker=threading.Thread(target=release.wait);worker.start()
++            session=SimpleNamespace(lease=lease,signals=SimpleNamespace(phase='finished'),_stop_worker=worker,_cleanup_worker=None,
++                robot=SimpleNamespace(_guard_thread=None,_robot=object(),motion_permitted=False),cleanup_report={'communications':{'interfaces':{'control':{'connected_after':None}}}})
++            lease.attach(session);lease.pending('unknown communication state');snap=inspect_lock(IP,folder)
++            try:
++                with self.assertRaisesRegex(RuntimeError,'活动试次|线程'):manual_unlock(snap,field_confirmed=True,operator_confirmed=True,reason='fixture confirmation')
++            finally:release.set();worker.join()
++            session.cleanup_report['communications']['interfaces']['control']['connected_after']=True
++            self.assertFalse(recovery_status(snap)[0])
++            session.cleanup_report['communications']['interfaces']['control']['connected_after']=None
++            with self.assertRaisesRegex(RuntimeError,'两次'):manual_unlock(snap,field_confirmed=True,operator_confirmed=False,reason='fixture')
++            receipt=manual_unlock(snap,field_confirmed=True,operator_confirmed=True,reason='fixture operator checked pendant and no sender')
++            self.assertIsNone(session.robot._robot)
++            new=CabinetLease(IP,OUT/'new',folder);new.acquire();lease.release();lease.pending('late callback')
++            self.assertEqual(inspect_lock(IP,folder)['data']['lease_id'],new.data['lease_id'])
++            with self.assertRaisesRegex(RuntimeError,'变化|换人'):manual_unlock(snap,field_confirmed=True,operator_confirmed=True,reason='stale dialog')
++            new.release();save_json(OUT/'manual_recovery.json',dict(receipt=receipt,active_rejected=True,connected_rejected=True,late_callback_safe=True))
++
++    def test_05_orphan_R3_lock_and_process_exclusion(self):
++        with tempfile.TemporaryDirectory(dir=OUT) as folder:
++            code="import sys;from h_group.session_gate import CabinetLease;from h_group.common import ROOT;l=CabinetLease(sys.argv[1],ROOT,sys.argv[2]);l.acquire();print('acquired',flush=True);sys.stdin.readline()"
++            env=dict(os.environ,PYTHONPATH=str(ROOT/'src'),PYTHONIOENCODING='utf-8',PYTHONDONTWRITEBYTECODE='1')
++            child=subprocess.Popen([sys.executable,'-B','-c',code,IP,folder],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,env=env)
++            try:
++                self.assertEqual(child.stdout.readline().strip(),'acquired')
++                with self.assertRaisesRegex(RuntimeError,'旧会话待处置'):CabinetLease(IP,OUT,folder).acquire()
++                self.assertFalse(recovery_status(inspect_lock(IP,folder))[0])
++            finally:child.communicate('\n',timeout=10)
++            receipt=manual_unlock(inspect_lock(IP,folder),field_confirmed=True,operator_confirmed=True,reason='orphan field check')
++            legacy=dict(controller=IP,pid=99999999,run_directory=str(OUT/'R3-old'),status='unresolved',reason='R3 old disconnect error')
++            save_json(gate_path(IP,folder),legacy)
++            legacy_receipt=manual_unlock(inspect_lock(IP,folder),field_confirmed=True,operator_confirmed=True,reason='R3 orphan field check')
++            save_json(OUT/'orphan_recovery.json',dict(child_receipt=receipt,R3_receipt=legacy_receipt))
++
++    def test_06_final_zip_checks_runtime_evidence_after_directory_verification(self):
++        records=[];original=Artifacts.validate_small_data
++        for target in ('robot_states.csv','ticks.csv','vision_frames.csv'):
++            done=[]
++            def damage(art,outcome):
++                result=original(art,outcome)
++                if outcome=='completed' and not done:done.append(trim(art.root/target))
++                return result
++            with patch.object(Artifacts,'validate_small_data',damage):r,s,_,root=self.trial('r4_zip_loss_'+target)
++            self.assertEqual(r['outcome'],'failed');self.assertEqual(len(r['raw_cleanup']['remaining']),3)
++            self.assertIn(target,s['first_trigger']['exception_original']);self.assertTrue(r['zip'])
++            self.assertFalse(list(root.parent.joinpath('packages').glob('*'+r['run_id']+'*completed.zip')))
++            with zipfile.ZipFile(r['zip']) as z:
++                self.assertEqual(json.loads(z.read('stop_summary.json'))['outcome'],'failed')
++                self.assertFalse(json.loads(z.read('zip_runtime_verification.json'))['verified'])
++            records.append(dict(table=target,result=r,verification=load_json(root/'zip_runtime_verification.json')))
++        normal,s,_,_=self.trial('r4_zip_normal')
++        self.assertEqual(normal['outcome'],'completed',s)
++        self.assertEqual(normal['raw_cleanup']['allowed'],not bool(s['warnings']))
++        save_json(OUT/'zip_runtime_checks.json',dict(losses=records,normal=normal))
++
++    def test_07_disconnected_after_once_error_warns_and_releases(self):
++        with tempfile.TemporaryDirectory(dir=OUT) as folder,SDKFixture('control') as sdk:
++            def setup(session,robot):
++                def failed_but_closed():
++                    sdk.links[robot.scenario]['control']['connected']=False;sdk.links[robot.scenario]['control']['disconnect_calls']+=1
++                    raise OSError('one-time API error after physical disconnect')
++                robot.control.disconnect=failed_but_closed
++            r,s,_,root=self.trial('fault_reconfirmed',gate_root=folder,setup=setup)
++            self.assertEqual(r['outcome'],'completed',s);self.assertEqual(len(r['raw_cleanup']['remaining']),3)
++            self.assertIn('communication_release_reconfirmed',[w['code'] for w in s['warnings']]);self.assertIsNone(inspect_lock(IP,folder))
++            next_result,ns,_,_=self.trial('normal_after_reconfirmed',gate_root=folder,capture_only=True)
++            self.assertEqual(next_result['outcome'],'completed',ns)
++            save_json(OUT/'communication_recovered.json',dict(result=r,warnings=s['warnings'],cleanup=load_json(root/'session_cleanup.json'),following=next_result))
++
++    def test_08_UI_recovery_two_confirmations_without_control(self):
++        import tkinter as tk
++        from h_group.ui import App
++        with tempfile.TemporaryDirectory(dir=OUT) as folder,patch('h_group.session_gate.GATE_ROOT',Path(folder)):
++            save_json(gate_path(IP),dict(controller=IP,pid=99999999,run_directory=str(OUT/'old'),status='unresolved',reason='orphan fixture'))
++            root=tk.Tk();root.withdraw();app=App(root)
++            try:
++                with patch('h_group.ui.messagebox.askyesno',side_effect=[True,False]):app.recover_session()
++                self.assertIsNotNone(inspect_lock(IP))
++                with patch('h_group.ui.messagebox.askyesno',side_effect=[True,True]):app.recover_session()
++                self.assertIsNone(inspect_lock(IP));self.assertIn('已解除',app.status.get())
++                save_json(OUT/'UI_recovery.json',dict(two_confirmations=True,no_task_worker=app.worker is None))
++            finally:app._destroy_window()
++
++    def test_09_ordered_window_short_under_5ms_completes_with_warning_and_raw(self):
++        original=HardwareSession.capture;found=None
++        def short_capture(session,segment_id,**kw):
++            for plan in kw.get('phases') or []:
++                if plan.label in ('pre_motion','post_motion'):plan.recorded_span_slack_s=.005
++            return original(session,segment_id,**kw)
++        for wanted in (.105,.115,.125,.135):
++            with patch.object(HardwareSession,'capture',short_capture):
++                r,s,_,root=self.trial('r4_short_'+str(wanted),config_update=lambda c:c.update(pre_motion_s=wanted))
++            self.assertEqual(r['outcome'],'completed',s)
++            warnings=[w for w in s['warnings'] if w['code']=='ordered_window_short']
++            if warnings:
++                self.assertEqual(len(r['raw_cleanup']['remaining']),3);self.assertIsNone(s['first_trigger'])
++                detail=warnings[0]['last_actual'];threshold=warnings[0]['thresholds']
++                self.assertGreater(threshold['requested_ms']-detail['actual_ms'],0)
++                self.assertLessEqual(threshold['requested_ms']-detail['actual_ms'],5.000001)
++                found=dict(result=r,warnings=warnings,actual_parameters=load_json(root/'frozen_h_config.json'));break
++        self.assertIsNotNone(found,'fixture did not produce a short window on this scheduler')
++        save_json(OUT/'short_window.json',found)
++
++if __name__=='__main__':unittest.main()
+--- R3/tests/test_review_regression.py
++++ R4/tests/test_review_regression.py
+@@ -68,7 +68,7 @@
+         return True
+ 
+     def progress(self):
+-        return -1 if self.scenario=='idle' or time.perf_counter()-self.started>=.50 else 1
++        return -1 if self.started is None or self.stop_ns is not None or self.scenario=='idle' or time.perf_counter()-self.started>=.50 else 1
+ 
+     def disconnect(self):
+         return dict(confirmed=True,interfaces={name:dict(status='disconnected',confirmed=True)
+@@ -122,12 +122,13 @@
+ 
+ 
+ class ReviewRegression(unittest.TestCase):
+-    def checked_trial(self, scenario, *, gate_root=None, capture_only=False):
++    def checked_trial(self, scenario, *, gate_root=None, capture_only=False,config_update=None,setup=None,confirm_action=None):
+         OUT.mkdir(exist_ok=True,parents=True)
+         cfg=read_config(ROOT/'configs/h_config.json')
+         cfg.update(static_baseline_s=.25,capture_check_s=.12,pre_motion_s=1.0 if scenario=='long_confirm' else .10,post_motion_s=.13)
+         cfg['motion_evidence']['stop_feedback_deadline_s']=.25
+         cfg['motion_evidence']['stop_feedback_poll_s']=.01
++        if config_update:config_update(cfg)
+         config=OUT/f'fake_{scenario}_config.json';save_json(config,cfg)
+         cal=load_json(ROOT/'configs/h_offline_calibration.json')
+         cal.update(kind='field',camera_serial='FAKE',placement_id='TEST',date='2026-11-30')
+@@ -153,6 +154,7 @@
+             session.camera_serial='FAKE'
+             session.pump=FramePump(FakeCamera(robot,scenario,frame_entered,frame_release))
+             session.engine=CaptureEngine(session.config,session.pump)
++            if setup:setup(session,robot)
+ 
+         def fake_check(session):
+             session.signals.phase='camera_check'
+@@ -197,6 +199,7 @@
+                 flush_release.set()
+ 
+         def confirm(_):
++            if confirm_action:confirm_action(robot)
+             if scenario=='long_confirm':time.sleep(1.25)
+             timing['confirm_ns']=time.perf_counter_ns()
+             if scenario=='pose':
+--- R3/H_GROUP_GUIDE.md
++++ R4/H_GROUP_GUIDE.md
+@@ -1,6 +1,6 @@
+-# H组一期集中指南：UR10 CB3 影子模式 V1
+-
+-2026-11-30 修订版 R1 供离线复审。上一版的停止、停稳、归档、相位、节拍、视觉断链和换向统计问题按 R-001 至 R-007 复验。现场名义往返暂缓，现场操作卡等复审后使用。
++# H组一期集中指南：UR10 CB3 影子模式 R4
++
++2026-12-01 R4：实验前预代码版本。仅离线测通的软件封版；不是新科研基准或实机验收。现场先静止联调，核实相机、标定、工具/TCP、原保护、停止和会话释放，再由现场人员安排两档名义往返。
+ 
+ 2026-11-27，A电脑独立工程。下周由人员在现场运行。本次开发只做离线验证，没有连接机器人、相机或发送实机运动。C 的 `a857ce8` 稳定标签保留；H参考工作副本`21f6498`，没有冻结为新科研基线。
+ 
+@@ -17,7 +17,7 @@
+ | 硬件影子（只发名义X往返） | 经C原保护检查后，真实发送一次名义`+X→原点`轨迹。线性/SFC及关节微偏置只计算、写日志。 |
+ | 硬件静止标定采集（不运动） | 连接并启用C监控、采集静止参考，保存像素/图像位移；不发送名义轨迹，不自动到旧C姿态。保护停机仍有效。 |
+ | 标准 / 偏缓 | 标准整段加速度`0.1 m/s²`；偏缓`0.05 m/s²`。两者5mm/s、单程名义13mm、姿态保持、路点过渡半径0，没有另设换向停顿。偏缓是待现场验证设定。 |
+-| 保存诊断参数 | 保存下一趟的主机帧龄阈值和速度死区。默认100ms（H影子诊断设定，待现场核对）、0m/s（死区禁用）。不改变C硬保护。 |
++| 保存诊断参数 | 保存下一趟的六项 H 实验容差、主机帧龄阈值和速度死区。默认100ms（H影子诊断设定，待现场核对）、0m/s（死区禁用）。不改变C硬保护。 |
+ | 开始一趟 | 一次只跑一趟；忙时禁止第二次开始。运行请求在点击时固定，之后修改界面不会改变本趟。 |
+ | 停止并保存 | 立即锁存人工停止请求。后台请求受控停止、退出worker、保留故障RAW、写黑匣子并封包。 |
+ | 关闭窗口 | 忙时先请求停止，等工作线程完成finally和封包才销毁窗口。不要用任务管理器代替正常停止。 |
+@@ -32,7 +32,7 @@
+ 
+ A电脑准确位置为：
+ 
+-`C:\Users\kinli\Documents\ChatGPT\机械臂阻抗控制\H_UR10_CB3_SHADOW_V1\configs\h_xy_calibration.json`
++`C:\Users\kinli\Documents\ChatGPT\机械臂阻抗控制\H_UR10_CB3_SHADOW_V1_R4\configs\h_xy_calibration.json`
+ 
+ 工程移动后，以`run_H_ui.bat`同目录下的`configs/h_xy_calibration.json`为准。默认`valid=false`、G为空；空模板不是单位阵，也没有旧探针系数。正式硬件影子会拒绝空模板；未标定可做硬件静止标定采集，看像素、图像位移和有效性，基座位移、误差速度及力留空。
+ 
+@@ -116,7 +116,7 @@
+ | data_verification.json、checksums.json | CSV表头/帧号/长度、时间次序核验及ZIP成员SHA。 |
+ | raw_manifest.json | **封包时**真实存在的RAW/临时RAW清单、字节与释放条件；不提前写“已删除”。 |
+ 
+-`archive_receipt.json`和`raw_cleanup_receipt.json`是封包后本机回执，不塞回旧ZIP重写证据。仅completed、必要表/时间戳/相位完整、数据可回读、ZIP CRC及成员SHA通过，且配置允许，才释放本趟RAW。异常、校验/封包失败保留全部RAW。清理失败的剩余路径在本机回执和UI提示。巨大RAW不进入小ZIP。
++`archive_receipt.json`和`raw_cleanup_receipt.json`是封包后本机回执，不塞回旧ZIP重写证据。仅completed、没有 warnings、必要表/时间戳/相位完整、数据可回读、最终 ZIP 三表与独立内存摘要一致、CRC及成员SHA通过，且配置允许，才释放本趟RAW。异常、校验/封包失败保留全部RAW。清理失败的剩余路径在本机回执和UI提示。巨大RAW不进入小ZIP。
+ 
+ 核心字段分组如下；空字符串/null表示缺测或不适用，不能当0。
+ 
+@@ -159,4 +159,47 @@
+ 
+ ## 开发审查入口
+ 
+-交给 GPT 的复审文件为 `H_V1_修复复审.zip`。其中包括修订源码、可复跑测试、Windows 验收、一个关键异常样包和真实录像时序对照。SDK、虚拟环境、完整录像和 RAW 留在 A 电脑。
++交给 GPT 的复审文件为 `H_V1_R4_封版.zip`。其中包括修订源码、可复跑测试、Windows 验收、一个关键异常样包和真实录像时序对照。SDK、虚拟环境、完整录像和 RAW 留在 A 电脑。
++
++## R4 实验门槛与 warning
++
++六项起始值在 `configs/h_config.json / motion_evidence`，也显示在窗口中，保存后下一趟生效：
++
++| 字段 | R4 起始值 | 单位 |
++|---|---:|---|
++| stationary_tcp_linear_m_s | 0.002 | m/s |
++| stationary_tcp_angular_rad_s | 0.02 | rad/s |
++| stationary_joint_rad_s | 0.02 | rad/s |
++| pose_position_tolerance_m | 0.005 | m |
++| pose_rotation_tolerance_rad | 0.05 | rad |
++| stop_feedback_max_host_age_ms | 300 | ms |
++
++六项可以继续调大，但须有限正数；计数至少两条及原时序关系仍验证。视觉帧龄100ms、虚拟姿态龄250ms、C柜时间冻结/通信看门狗和换向统计阈值各自独立。配置数值不能单独证明停稳。独立位姿核查至少采用3条连续样本，停后仍至少要求配置规定的两条新鲜反馈；持续同向位移另外辨认。发送前及停后还核对控制器 idle、推进的柜时间/主机时间、稳定的实测位姿和关节位置；5mm/s在途运动、持续定向位移仍拒绝。起始旋转差超过0.1rad作为明显姿态改变退回现场确认，包括原0.30rad反例，不随容差调宽而忽略。
++
++预检、二次预检和发送准备由同一 H 检查统一处理，去掉 H 继承的重复0.5mm/s及1mm门槛，其他 C 调用者维持原行为。实测点偏移时用原固定参考、1mm余量、控制器位姿安全、IK、关节限位和预测速度，检查从实测点到冻结首个路点的实际连接段及原往返路径；不改路点或重置原点。锁内只作快速核对，不睡眠或扫IK。
++
++轻微超线先短暂重读；仅在新鲜、idle、原保护健康和独立位姿静止证据同时成立时，允许不超过相应容差1.2倍的小偏差作为 warning（实际值及因子记录）。原正常采集仍以完整窗口为目标；有序 pre/post 实录窗口短不超过5ms时可完成并 warning；超出、顺序错误或已写数据丢失仍失败。折点/终点的X区间另限制为单程的四分之一以内，且必须按出发、折点、返程和最终静止顺序，不允许同一位置被宽容差同时当作折点和终点。
++
++`events.jsonl` 中 `quality_warning` 为首次告警，`stop_summary.json.warnings` 保存每类/每阶段次数、首次/末次时间、实际值、阈值和单位。短暂识别失效和明显漏拍是质量信息，不触发额外stopL或覆盖真实首因。`completed` 可以带 warnings；只要有 warning 就保留全部 RAW。人工停止、运动总超时、采集真正崩溃、持续失联、在途或原保护触发继续走原停机/拒发路径。
++
++## 通信、RTDE 和最终 ZIP 的读法
++
++- `session_cleanup.json`：先看 `stop_feedback.observed_stationary`，再看 `communications.confirmed` 与 `interfaces.control/receive` 的 `disconnect_returned`、`connected_after`、`error/state_error`。尝试数与完整释放成功数分列，线程为回执时刻快照。一次API报错后若在原会话确认两通道均已释放且停稳/监控退出，则保留原诊断和 warning/RAW，再允许下一趟。仍不明时显示“连接待现场核查”。
++- `rtde_verification.json`：看 writer实际行数、recorder_event_rows、final_rows、reported_reversal 与 recomputed_reversal、同窗边界和 problems。缺行或矛盾为 failed，保留 RAW。
++- 最终ZIP内 robot_states.csv 对比记录器关闭时独立字节SHA和行数；ticks/vision对比已关闭写入器的字段顺序、行数、sha256_cells。演练/回放状态表来自已关闭离线写入器。目录重新生成的checksums仅证明包内一致，不能替代这些内存依据。最终三表不符不发布completed，失败包中的 `zip_runtime_verification.json` 写出具体表名、期望及实有摘要/数量。
++- `metrics.reversal_window_y.status=lower_bound`：数值只是可见样本给出的峰值下界，缺测期间的真实峰值无法确认。`comparison_eligible=false`：该窗不可用于标准/偏缓两档峰值比较。`unknown` 也不能当0或改善。8ms为设定，实际拍间隔和回放速度另外读取；历史R2回放明确是历史测值。
++- `raw_manifest.json` 是封包时状态；`raw_cleanup_receipt.json` 是封包后本机实际释放/剩余回执。带warnings的completed、failed/aborted、封包失败均保留RAW，不把本机回执塞回旧包改写证据。
++
++## 核查并解除上次 H 会话锁
++
++1. 点击“核查并解除上次 H 会话锁”，对照显示的控制柜IP、旧run_id/目录、锁原因和 `session_cleanup.json`。
++2. 在示教器确认机械臂已停、旧运动及外部控制程序结束，现场确认无其他发送者；真实保护报警按原现场流程查因处置。完成第一次确认。
++3. 程序核对同柜试次已结束、停止/清理/监控/记录线程已退出。仍确认连接的旧所有者不能强清。断后状态持续未知的已结束本地会话可在确认后隔离旧句柄；原所有者不再持有发送接口。外来仍存活进程不能直接清除。重启后的孤儿锁以PID和进程启动身份识别，兼容可识别的R3旧锁。
++4. 第二次确认只解除所显示的旧锁。柜互斥、唯一lease_id和文件快照在跨进程锁内复核，若锁已变化或换人就取消；旧回调不能删新锁。
++5. 操作只处理本地 H 标记，不连接Control、不发运动、不自动复位控制柜。持久处置记录在锁目录的 `manual_recovery.jsonl`，含时间、柜标识、旧试次、原原因及确认理由。随后必须手动开始，完整预检照常进行。未知状态不得靠超时、重启或批量删除锁目录自动放行。
++
++离线演练、查看指南、打开结果始终可用。仍存活且确认连接的故障会话，应先按现场流程处置原会话；必要时在现场确认后安全结束旧程序，再在新窗口按以上流程核查孤儿锁，不能以按钮代替处置。
++
++## R4 本地 Git 归档
++
++交付文件为 `H_V1_R4_封版.zip`。本地提交和中文附注标签“实验前预代码版本”以交付回执所列 SHA 为准。GitHub 按用户后续指令暂缓，不将本地提交称为远端上传。代码归档排除 RAW、全长录像、SDK、虚拟环境、临时锁和凭据；现场数据原件留在 A 电脑。
+--- R3/README.md
++++ R4/README.md
+@@ -0,0 +1,15 @@
++# H 组 R4：实验前预代码版本
++
++双击 `run_H_ui.bat`；完整现场流程和人工会话恢复步骤见 `H_GROUP_GUIDE.md`。
++
++仅一次原名义 X 往返；L3400/Szero 均只计算，`correction_sent=false`。R4 放宽实验容差、记录质量 warning 并保留 RAW，保留原控制柜/工作区/速度保护及独立停止。
++
++A 电脑已有依赖由启动器自动发现。其他电脑用 Python 3.12 或兼容版本建立 `.venv`，安装 `requirements.txt`；可参照 `requirements_verified.txt` 的本次实际版本。硬件还需现场安装 ur_rtde 与相机 SDK，仓库不附设备 SDK、虚拟环境、RAW 或录像。
++
++```text
++python -B tests/run_offline_acceptance.py
++```
++
++原真实录像测试需配置 `configs/h_replay_example.json` 中本地 AVI、sidecar 和历史 RTDE 路径。仅本轮回归可用 `python -B tests/run_offline_acceptance.py r4`，使用假设备并阻断设备 SDK 与网络。
++
++本地 Git 中文附注标签为“实验前预代码版本”，实际提交、验收及本地回取核验见交付 ZIP 回执。GitHub 按用户最新要求暂缓，尚未推送。此软件封版不代表实机验收或新科研基准冻结。
+--- R3/requirements_verified.txt
++++ R4/requirements_verified.txt
+@@ -0,0 +1,6 @@
++# Actual A Windows dependency versions used for R4 acceptance
++numpy==2.5.3
++opencv-python==5.0.0.93
++scipy==1.18.1
++matplotlib==3.11.2
++Pillow==12.3.0

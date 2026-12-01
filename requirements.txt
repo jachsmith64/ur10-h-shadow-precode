@@ -1,0 +1,7 @@
+numpy>=1.26
+opencv-python>=4.8
+scipy>=1.11
+matplotlib>=3.8
+Pillow>=10.0
+# Hardware mode additionally requires ur_rtde and the installed Hik MVS SDK.
+# The SDK, Python environment, and another computer's directory are not bundled.

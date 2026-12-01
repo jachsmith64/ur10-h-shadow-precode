@@ -1,0 +1,65 @@
+{
+  "kind": "BATCH_SEGMENT_META",
+  "batch_id": "20260901_184044_B05",
+  "condition_id": "P05",
+  "trajectory_type": "x_line",
+  "preset_id": "P05",
+  "repeat_index": 1,
+  "speed_mm_s": 5.0,
+  "one_way_time_s": 2.6,
+  "nominal_one_way_distance_mm": 13.0,
+  "blend_radius_mm": 0.0,
+  "corner_mode": "STOP",
+  "acceleration_m_s2": 0.1,
+  "flash": {
+    "flash_system_ns": 111229748521700,
+    "flash_system_time": "2026-09-01T18:40:49.974+08:00",
+    "flash_frame_id": 794,
+    "camera_actual_fps": 132.3000030517578
+  },
+  "segment": {
+    "batch_id": "20260901_184044_B05",
+    "execution_order": 3,
+    "condition_id": "P05",
+    "trajectory_type": "x_line",
+    "preset_id": "P05",
+    "repeat_index": 1,
+    "speed_mm_s": 5.0,
+    "one_way_time_s": 2.6,
+    "nominal_one_way_distance_mm": 13.0,
+    "actual_start_pose": [
+      0.19686379440738577,
+      -0.6072723395778943,
+      0.43253936450054875,
+      -1.2159442739812125,
+      2.0971471231839067,
+      -0.40138515590085133
+    ],
+    "actual_end_pose": [
+      0.19684801203494728,
+      -0.607284583933092,
+      0.4325718778961882,
+      -1.2158767282637255,
+      2.0972716924488206,
+      -0.40153550678685324
+    ],
+    "system_start_time": "2026-09-01T18:41:05.421+08:00",
+    "system_end_time": "2026-09-01T18:41:13.183+08:00",
+    "batch_elapsed_start_s": 15.447919,
+    "batch_elapsed_end_s": 23.2094111,
+    "first_frame_id": 2571,
+    "last_frame_id": 3597,
+    "flash_system_time": "2026-09-01T18:40:49.974+08:00",
+    "status": "COMPLETED",
+    "output_video": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_HIK.avi",
+    "manual_label": ""
+  },
+  "vision_processing_status": "COMPLETED",
+  "vision_processing": {
+    "mode": "explicit_batch_vision_offline",
+    "processed_at": "2026-09-01T23:41:17",
+    "frame_count": 971,
+    "timestamp_sidecar": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_FRAME_TIMESTAMPS.csv",
+    "uses_original_hardware_frame_id_and_host_ns": true
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "video": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_HIK.avi",
+  "sidecar": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_FRAME_TIMESTAMPS.csv",
+  "robot_log": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_UR10.txt",
+  "start_index": 315,
+  "end_index_exclusive": 686,
+  "source": "E R3 real 5mm/s reversal; offline cross-term calibration only"
+}

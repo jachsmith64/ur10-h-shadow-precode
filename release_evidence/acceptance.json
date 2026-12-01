@@ -1,0 +1,17 @@
+{
+  "tests": 65,
+  "groups": {
+    "original": 28,
+    "R1": 12,
+    "R2": 9,
+    "R3": 7,
+    "R4": 9
+  },
+  "locked_rows_per_policy": 971,
+  "Tk_cases": 3,
+  "device_network_attempts": 0,
+  "source_manifest_sha256": "c30ced7c87563cf8bf43ff68ed4ac2954515a498891dec505086e857074faa69",
+  "hardware_connected": false,
+  "github": "deferred_by_user",
+  "research_freeze": false
+}

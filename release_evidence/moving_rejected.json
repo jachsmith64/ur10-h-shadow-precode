@@ -1,0 +1,86 @@
+[
+  {
+    "mode": "velocity",
+    "result": {
+      "outcome": "failed",
+      "directory": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_moving_velocity\\20261201_124644_a8a3901622",
+      "zip": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_moving_velocity\\packages\\H_CB3_20261201_124644_a8a3901622_standard_SHADOW_failed.zip",
+      "raw_cleanup": {
+        "allowed": false,
+        "removed": [],
+        "errors": [],
+        "remaining": [
+          {
+            "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_moving_velocity\\20261201_124644_a8a3901622\\segments\\camera_check\\frames.raw",
+            "relative_path": "segments/camera_check/frames.raw",
+            "bytes": 36864,
+            "status": "exists_at_pack_time"
+          },
+          {
+            "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_moving_velocity\\20261201_124644_a8a3901622\\segments\\static_reference_baseline\\frames.raw",
+            "relative_path": "segments/static_reference_baseline/frames.raw",
+            "bytes": 67584,
+            "status": "exists_at_pack_time"
+          }
+        ],
+        "reason": "abnormal/incomplete/unverified: retain RAW"
+      },
+      "run_id": "20261201_124644_a8a3901622",
+      "warnings": []
+    },
+    "reason": {
+      "module": "RTDE_or_workspace",
+      "condition_code": "trial_exception",
+      "actual": null,
+      "threshold": null,
+      "tick_no": 82,
+      "frame_id": 34,
+      "axis": null,
+      "exception_original": "RobotError(\"发送前 TCP 位置/姿态、静止状态或 RTDE 新鲜度未通过: {'position_m': 0.0, 'rotation_rad': 0.0, 'host_ns': 81375492674000, 'robot_timestamp_s': 81375.4926746, 'safety_mode': 1, 'fresh': True, 'stationary': True, 'actual_tcp_speed': [0.005, 0, 0, 0, 0, 0], 'actual_qd_rad_s': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'thresholds': {'pose_position_tolerance_m': 0.02, 'pose_rotation_tolerance_rad': 0.5, 'stationary_tcp_linear_m_s': 0.02, 'stationary_tcp_angular_rad_s': 0.1, 'stationary_joint_rad_s': 0.1, 'direction_speed_m_s': 0.0001, 'motion_poll_s': 0.01, 'stop_feedback_deadline_s': 0.25, 'stop_feedback_poll_s': 0.01, 'stop_feedback_max_host_age_ms': 500.0, 'stop_stationary_samples': 2, 'stop_worker_join_s': 3.0}}\")",
+      "host_ns": 81375530629100,
+      "phase": "static_reference_baseline"
+    }
+  },
+  {
+    "mode": "drift",
+    "result": {
+      "outcome": "failed",
+      "directory": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_moving_drift\\20261201_124646_50d075685f",
+      "zip": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_moving_drift\\packages\\H_CB3_20261201_124646_50d075685f_standard_SHADOW_failed.zip",
+      "raw_cleanup": {
+        "allowed": false,
+        "removed": [],
+        "errors": [],
+        "remaining": [
+          {
+            "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_moving_drift\\20261201_124646_50d075685f\\segments\\camera_check\\frames.raw",
+            "relative_path": "segments/camera_check/frames.raw",
+            "bytes": 33792,
+            "status": "exists_at_pack_time"
+          },
+          {
+            "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_moving_drift\\20261201_124646_50d075685f\\segments\\static_reference_baseline\\frames.raw",
+            "relative_path": "segments/static_reference_baseline/frames.raw",
+            "bytes": 64512,
+            "status": "exists_at_pack_time"
+          }
+        ],
+        "reason": "abnormal/incomplete/unverified: retain RAW"
+      },
+      "run_id": "20261201_124646_50d075685f",
+      "warnings": []
+    },
+    "reason": {
+      "module": "RTDE_or_workspace",
+      "condition_code": "trial_exception",
+      "actual": null,
+      "threshold": null,
+      "tick_no": 89,
+      "frame_id": 32,
+      "axis": null,
+      "exception_original": "RobotError(\"发送前 TCP 位置/姿态、静止状态或 RTDE 新鲜度未通过: {'position_m': 0.0010358234999876003, 'rotation_rad': 0.0, 'host_ns': 81377129827900, 'robot_timestamp_s': 81377.1298284, 'safety_mode': 1, 'fresh': True, 'stationary': True, 'actual_tcp_speed': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'actual_qd_rad_s': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0], 'thresholds': {'pose_position_tolerance_m': 0.02, 'pose_rotation_tolerance_rad': 0.5, 'stationary_tcp_linear_m_s': 0.02, 'stationary_tcp_angular_rad_s': 0.1, 'stationary_joint_rad_s': 0.1, 'direction_speed_m_s': 0.0001, 'motion_poll_s': 0.01, 'stop_feedback_deadline_s': 0.25, 'stop_feedback_poll_s': 0.01, 'stop_feedback_max_host_age_ms': 500.0, 'stop_stationary_samples': 2, 'stop_worker_join_s': 3.0}}\")",
+      "host_ns": 81377166545900,
+      "phase": "static_reference_baseline"
+    }
+  }
+]
