@@ -1,0 +1,18 @@
+{
+  "1.0": {
+    "main": 49,
+    "reset": 23
+  },
+  "0.7": {
+    "main": 49,
+    "reset": 23
+  },
+  "full_flow_A": {
+    "main": 43,
+    "reset": 20
+  },
+  "full_flow_B": {
+    "main": 6,
+    "reset": 3
+  }
+}

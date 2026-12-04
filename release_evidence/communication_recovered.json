@@ -1,0 +1,527 @@
+{
+  "result": {
+    "outcome": "completed",
+    "directory": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\fault_reconfirmed\\20261201_124658_8b3e7af6df",
+    "zip": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\fault_reconfirmed\\packages\\H_CB3_20261201_124658_8b3e7af6df_standard_SHADOW_completed.zip",
+    "raw_cleanup": {
+      "allowed": false,
+      "removed": [],
+      "errors": [],
+      "remaining": [
+        {
+          "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\fault_reconfirmed\\20261201_124658_8b3e7af6df\\segments\\camera_check\\frames.raw",
+          "relative_path": "segments/camera_check/frames.raw",
+          "bytes": 33792,
+          "status": "exists_at_pack_time"
+        },
+        {
+          "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\fault_reconfirmed\\20261201_124658_8b3e7af6df\\segments\\nominal_trial\\frames.raw",
+          "relative_path": "segments/nominal_trial/frames.raw",
+          "bytes": 254976,
+          "status": "exists_at_pack_time"
+        },
+        {
+          "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\fault_reconfirmed\\20261201_124658_8b3e7af6df\\segments\\static_reference_baseline\\frames.raw",
+          "relative_path": "segments/static_reference_baseline/frames.raw",
+          "bytes": 70656,
+          "status": "exists_at_pack_time"
+        }
+      ],
+      "reason": "abnormal/incomplete/unverified: retain RAW"
+    },
+    "run_id": "20261201_124658_8b3e7af6df",
+    "warnings": [
+      {
+        "code": "communication_release_reconfirmed",
+        "phase": "stopping",
+        "count": 1,
+        "first_host_ns": 81390687001200,
+        "units": "connection state",
+        "thresholds": null,
+        "last_host_ns": 81390687001200,
+        "last_actual": {
+          "confirmed": true,
+          "interfaces": {
+            "receive": {
+              "status": "disconnected",
+              "disconnect_returned": true,
+              "connected_after": false,
+              "confirmed": true
+            },
+            "control": {
+              "status": "error",
+              "disconnect_returned": false,
+              "connected_after": false,
+              "confirmed": false,
+              "error": "OSError('one-time API error after physical disconnect')"
+            }
+          },
+          "original_diagnostic": {
+            "confirmed": false,
+            "interfaces": {
+              "receive": {
+                "status": "disconnected",
+                "disconnect_returned": true,
+                "connected_after": false,
+                "confirmed": true
+              },
+              "control": {
+                "status": "error",
+                "disconnect_returned": false,
+                "connected_after": false,
+                "confirmed": false,
+                "error": "OSError('one-time API error after physical disconnect')"
+              }
+            },
+            "errors": [
+              {
+                "interface": "control",
+                "operation": "disconnect",
+                "error": "OSError('one-time API error after physical disconnect')"
+              }
+            ],
+            "script_stop": {
+              "returned": true,
+              "accepted": true
+            }
+          },
+          "reconfirmed_connected": {
+            "receive": false,
+            "control": false
+          }
+        }
+      }
+    ]
+  },
+  "warnings": [
+    {
+      "code": "communication_release_reconfirmed",
+      "phase": "stopping",
+      "count": 1,
+      "first_host_ns": 81390687001200,
+      "units": "connection state",
+      "thresholds": null,
+      "last_host_ns": 81390687001200,
+      "last_actual": {
+        "confirmed": true,
+        "interfaces": {
+          "receive": {
+            "status": "disconnected",
+            "disconnect_returned": true,
+            "connected_after": false,
+            "confirmed": true
+          },
+          "control": {
+            "status": "error",
+            "disconnect_returned": false,
+            "connected_after": false,
+            "confirmed": false,
+            "error": "OSError('one-time API error after physical disconnect')"
+          }
+        },
+        "original_diagnostic": {
+          "confirmed": false,
+          "interfaces": {
+            "receive": {
+              "status": "disconnected",
+              "disconnect_returned": true,
+              "connected_after": false,
+              "confirmed": true
+            },
+            "control": {
+              "status": "error",
+              "disconnect_returned": false,
+              "connected_after": false,
+              "confirmed": false,
+              "error": "OSError('one-time API error after physical disconnect')"
+            }
+          },
+          "errors": [
+            {
+              "interface": "control",
+              "operation": "disconnect",
+              "error": "OSError('one-time API error after physical disconnect')"
+            }
+          ],
+          "script_stop": {
+            "returned": true,
+            "accepted": true
+          }
+        },
+        "reconfirmed_connected": {
+          "receive": false,
+          "control": false
+        }
+      }
+    }
+  ],
+  "cleanup": {
+    "errors": [],
+    "pending": false,
+    "disconnects": 1,
+    "disconnect_attempts": 1,
+    "communications": {
+      "confirmed": true,
+      "interfaces": {
+        "receive": {
+          "status": "disconnected",
+          "disconnect_returned": true,
+          "connected_after": false,
+          "confirmed": true
+        },
+        "control": {
+          "status": "error",
+          "disconnect_returned": false,
+          "connected_after": false,
+          "confirmed": false,
+          "error": "OSError('one-time API error after physical disconnect')"
+        }
+      },
+      "original_diagnostic": {
+        "confirmed": false,
+        "interfaces": {
+          "receive": {
+            "status": "disconnected",
+            "disconnect_returned": true,
+            "connected_after": false,
+            "confirmed": true
+          },
+          "control": {
+            "status": "error",
+            "disconnect_returned": false,
+            "connected_after": false,
+            "confirmed": false,
+            "error": "OSError('one-time API error after physical disconnect')"
+          }
+        },
+        "errors": [
+          {
+            "interface": "control",
+            "operation": "disconnect",
+            "error": "OSError('one-time API error after physical disconnect')"
+          }
+        ],
+        "script_stop": {
+          "returned": true,
+          "accepted": true
+        }
+      },
+      "reconfirmed_connected": {
+        "receive": false,
+        "control": false
+      }
+    },
+    "stop_feedback": {
+      "before": {
+        "host_ns": 81390632811300,
+        "robot_timestamp_s": 81390.6328125,
+        "event_id": "",
+        "stage": "",
+        "synthetic": 0,
+        "robot_mode": 7,
+        "safety_mode": 1,
+        "runtime_state": 2,
+        "speed_scaling": 1.0,
+        "command_q_J1_deg": "11.459156",
+        "actual_q_J1_deg": "11.459156",
+        "actual_qd_J1_deg_s": "0.000000",
+        "command_q_J2_deg": "-166.157761",
+        "actual_q_J2_deg": "-166.157761",
+        "actual_qd_J2_deg_s": "0.000000",
+        "command_q_J3_deg": "143.239449",
+        "actual_q_J3_deg": "143.239449",
+        "actual_qd_J3_deg_s": "0.000000",
+        "command_q_J4_deg": "-131.780293",
+        "actual_q_J4_deg": "-131.780293",
+        "actual_qd_J4_deg_s": "0.000000",
+        "command_q_J5_deg": "-17.188734",
+        "actual_q_J5_deg": "-17.188734",
+        "actual_qd_J5_deg_s": "0.000000",
+        "command_q_J6_deg": "-108.861981",
+        "actual_q_J6_deg": "-108.861981",
+        "actual_qd_J6_deg_s": "0.000000",
+        "actual_tcp_x": "0.000000",
+        "target_tcp_x": "0.000000",
+        "actual_tcp_speed_x": "0.000000",
+        "target_tcp_speed_x": "0.000000",
+        "actual_tcp_y": "0.000000",
+        "target_tcp_y": "0.000000",
+        "actual_tcp_speed_y": "0.000000",
+        "target_tcp_speed_y": "0.000000",
+        "actual_tcp_z": "0.500000",
+        "target_tcp_z": "0.500000",
+        "actual_tcp_speed_z": "0.000000",
+        "target_tcp_speed_z": "0.000000",
+        "actual_tcp_rx": "0.000000",
+        "target_tcp_rx": "0.000000",
+        "actual_tcp_speed_rx": "0.000000",
+        "target_tcp_speed_rx": "0.000000",
+        "actual_tcp_ry": "0.000000",
+        "target_tcp_ry": "0.000000",
+        "actual_tcp_speed_ry": "0.000000",
+        "target_tcp_speed_ry": "0.000000",
+        "actual_tcp_rz": "0.000000",
+        "target_tcp_rz": "0.000000",
+        "actual_tcp_speed_rz": "0.000000",
+        "target_tcp_speed_rz": "0.000000",
+        "actual_qd_J1_rad_s": "0.0",
+        "actual_current_J1_a": "1.0",
+        "actual_qd_J2_rad_s": "0.0",
+        "actual_current_J2_a": "2.0",
+        "actual_qd_J3_rad_s": "0.0",
+        "actual_current_J3_a": "3.0",
+        "actual_qd_J4_rad_s": "0.0",
+        "actual_current_J4_a": "4.0",
+        "actual_qd_J5_rad_s": "0.0",
+        "actual_current_J5_a": "5.0",
+        "actual_qd_J6_rad_s": "0.0",
+        "actual_current_J6_a": "6.0",
+        "robot_status_bits": 3,
+        "safety_status_bits": 1,
+        "q_rad": [
+          0.20000000000000004,
+          -2.9,
+          2.5,
+          -2.3,
+          -0.3,
+          -1.9
+        ],
+        "tcp_offset": null
+      },
+      "before_age_ms": 6.4856,
+      "stop_attempt_ns": 81390639296900,
+      "stop_request": "returned_without_exception",
+      "observed_stationary": true,
+      "stop_feedback_deadline_s": 0.25,
+      "stationary_samples": [
+        {
+          "host_ns": 81390639378100,
+          "robot_timestamp_s": 81390.6393783,
+          "actual_tcp_speed": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "actual_qd_rad_s": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "host_ns": 81390652594000,
+          "robot_timestamp_s": 81390.6525945,
+          "actual_tcp_speed": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "actual_qd_rad_s": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "host_ns": 81390666286500,
+          "robot_timestamp_s": 81390.6662871,
+          "actual_tcp_speed": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "actual_qd_rad_s": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "stop_call_ns": 81390639311500,
+      "stop_return_ns": 81390639367500,
+      "after": {
+        "host_ns": 81390666286500,
+        "robot_timestamp_s": 81390.6662871,
+        "event_id": "",
+        "stage": "",
+        "synthetic": 0,
+        "robot_mode": 7,
+        "safety_mode": 1,
+        "runtime_state": 2,
+        "speed_scaling": 1.0,
+        "command_q_J1_deg": "11.459156",
+        "actual_q_J1_deg": "11.459156",
+        "actual_qd_J1_deg_s": "0.000000",
+        "command_q_J2_deg": "-166.157761",
+        "actual_q_J2_deg": "-166.157761",
+        "actual_qd_J2_deg_s": "0.000000",
+        "command_q_J3_deg": "143.239449",
+        "actual_q_J3_deg": "143.239449",
+        "actual_qd_J3_deg_s": "0.000000",
+        "command_q_J4_deg": "-131.780293",
+        "actual_q_J4_deg": "-131.780293",
+        "actual_qd_J4_deg_s": "0.000000",
+        "command_q_J5_deg": "-17.188734",
+        "actual_q_J5_deg": "-17.188734",
+        "actual_qd_J5_deg_s": "0.000000",
+        "command_q_J6_deg": "-108.861981",
+        "actual_q_J6_deg": "-108.861981",
+        "actual_qd_J6_deg_s": "0.000000",
+        "actual_tcp_x": "0.000000",
+        "target_tcp_x": "0.000000",
+        "actual_tcp_speed_x": "0.000000",
+        "target_tcp_speed_x": "0.000000",
+        "actual_tcp_y": "0.000000",
+        "target_tcp_y": "0.000000",
+        "actual_tcp_speed_y": "0.000000",
+        "target_tcp_speed_y": "0.000000",
+        "actual_tcp_z": "0.500000",
+        "target_tcp_z": "0.500000",
+        "actual_tcp_speed_z": "0.000000",
+        "target_tcp_speed_z": "0.000000",
+        "actual_tcp_rx": "0.000000",
+        "target_tcp_rx": "0.000000",
+        "actual_tcp_speed_rx": "0.000000",
+        "target_tcp_speed_rx": "0.000000",
+        "actual_tcp_ry": "0.000000",
+        "target_tcp_ry": "0.000000",
+        "actual_tcp_speed_ry": "0.000000",
+        "target_tcp_speed_ry": "0.000000",
+        "actual_tcp_rz": "0.000000",
+        "target_tcp_rz": "0.000000",
+        "actual_tcp_speed_rz": "0.000000",
+        "target_tcp_speed_rz": "0.000000",
+        "actual_qd_J1_rad_s": "0.0",
+        "actual_current_J1_a": "1.0",
+        "actual_qd_J2_rad_s": "0.0",
+        "actual_current_J2_a": "2.0",
+        "actual_qd_J3_rad_s": "0.0",
+        "actual_current_J3_a": "3.0",
+        "actual_qd_J4_rad_s": "0.0",
+        "actual_current_J4_a": "4.0",
+        "actual_qd_J5_rad_s": "0.0",
+        "actual_current_J5_a": "5.0",
+        "actual_qd_J6_rad_s": "0.0",
+        "actual_current_J6_a": "6.0",
+        "robot_status_bits": 3,
+        "safety_status_bits": 1
+      },
+      "after_age_ms": 2.5233,
+      "first_fresh_feedback_ns": 81390639378100,
+      "controller_idle": true,
+      "independent_rest_samples": [
+        {
+          "host_ns": 81390639378100,
+          "robot_timestamp_s": 81390.6393783,
+          "pose": [
+            0.0,
+            0.0,
+            0.5,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "q": [
+            11.459155902616466,
+            -166.15776058793872,
+            143.2394487827058,
+            -131.78029288008932,
+            -17.188733853924695,
+            -108.8619810748564
+          ]
+        },
+        {
+          "host_ns": 81390652594000,
+          "robot_timestamp_s": 81390.6525945,
+          "pose": [
+            0.0,
+            0.0,
+            0.5,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "q": [
+            11.459155902616466,
+            -166.15776058793872,
+            143.2394487827058,
+            -131.78029288008932,
+            -17.188733853924695,
+            -108.8619810748564
+          ]
+        },
+        {
+          "host_ns": 81390666286500,
+          "robot_timestamp_s": 81390.6662871,
+          "pose": [
+            0.0,
+            0.0,
+            0.5,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "q": [
+            11.459155902616466,
+            -166.15776058793872,
+            143.2394487827058,
+            -131.78029288008932,
+            -17.188733853924695,
+            -108.8619810748564
+          ]
+        }
+      ],
+      "report_host_ns": 81390669229800
+    },
+    "threads": {
+      "_stop_worker": false,
+      "_cleanup_worker": false
+    },
+    "lease_owned": false
+  },
+  "following": {
+    "outcome": "completed",
+    "directory": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\normal_after_reconfirmed\\20261201_124701_350673d137",
+    "zip": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\normal_after_reconfirmed\\packages\\H_CB3_20261201_124701_350673d137_standard_SHADOW_completed.zip",
+    "raw_cleanup": {
+      "allowed": true,
+      "removed": [
+        {
+          "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\normal_after_reconfirmed\\20261201_124701_350673d137\\segments\\camera_check\\frames.raw",
+          "relative_path": "segments/camera_check/frames.raw",
+          "bytes": 36864,
+          "status": "exists_at_pack_time"
+        },
+        {
+          "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\normal_after_reconfirmed\\20261201_124701_350673d137\\segments\\static_reference_baseline\\frames.raw",
+          "relative_path": "segments/static_reference_baseline/frames.raw",
+          "bytes": 70656,
+          "status": "exists_at_pack_time"
+        }
+      ],
+      "errors": [],
+      "remaining": [],
+      "reason": "verified completed package"
+    },
+    "run_id": "20261201_124701_350673d137",
+    "warnings": []
+  }
+}

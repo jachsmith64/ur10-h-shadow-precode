@@ -1,0 +1,8 @@
+{
+  "video": "D:\\UR10_Data\\H_GROUP\\replay_inputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_HIK.avi",
+  "sidecar": "D:\\UR10_Data\\H_GROUP\\replay_inputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_FRAME_TIMESTAMPS.csv",
+  "robot_log": "D:\\UR10_Data\\H_GROUP\\replay_inputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_UR10.txt",
+  "start_index": 315,
+  "end_index_exclusive": 686,
+  "source": "E R3 real 5mm/s reversal; offline cross-term calibration only"
+}

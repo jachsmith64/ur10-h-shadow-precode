@@ -1,0 +1,40 @@
+{
+  "one_point_two_mm_below_nominal_Y": {
+    "status": "green",
+    "reason": null,
+    "minimum_margin_px": 3.000000000000022,
+    "board_box_px": [
+      [
+        -1.0,
+        55.0
+      ],
+      [
+        149.0,
+        175.0
+      ]
+    ],
+    "frame_relative_to_O_mm": [
+      -1.2000000000000066,
+      0.0
+    ]
+  },
+  "at_O": {
+    "status": "red",
+    "reason": null,
+    "minimum_margin_px": -1.0,
+    "board_box_px": [
+      [
+        -1.0,
+        55.0
+      ],
+      [
+        149.0,
+        175.0
+      ]
+    ],
+    "frame_relative_to_O_mm": [
+      0.0,
+      0.0
+    ]
+  }
+}

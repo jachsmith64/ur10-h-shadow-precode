@@ -1,0 +1,18 @@
+test_01_queue_maps_relative_Y_Z_without_swapping_absolute_origin (test_yz_revision.YZRevision.test_01_queue_maps_relative_Y_Z_without_swapping_absolute_origin) ... ok
+test_02_150_equality_spikes_resets_and_four_distinct_samples (test_yz_revision.YZRevision.test_02_150_equality_spikes_resets_and_four_distinct_samples) ... ok
+test_03_speed_gap_reverse_stale_missing_and_X_only (test_yz_revision.YZRevision.test_03_speed_gap_reverse_stale_missing_and_X_only) ... ok
+test_04_receive_only_atomic_center_and_version_match (test_yz_revision.YZRevision.test_04_receive_only_atomic_center_and_version_match) ... ok
+test_05_registration_cancel_move_changed_generation_and_latch (test_yz_revision.YZRevision.test_05_registration_cancel_move_changed_generation_and_latch) ... ok
+test_06_real_100mm_sphere_boundaries_and_X_out_of_plane (test_yz_revision.YZRevision.test_06_real_100mm_sphere_boundaries_and_X_out_of_plane) ... ok
+test_07_signed_normals_shifted_diagonal (test_yz_revision.YZRevision.test_07_signed_normals_shifted_diagonal) ... ok
+test_08_Jz_independent_central_difference_and_mapping_labels (test_yz_revision.YZRevision.test_08_Jz_independent_central_difference_and_mapping_labels) ... ok
+test_09_final_displacement_099_100_101_500_501 (test_yz_revision.YZRevision.test_09_final_displacement_099_100_101_500_501) ... ok
+test_10_Y_reversal_and_Z_peak_no_X_speed (test_yz_revision.YZRevision.test_10_Y_reversal_and_Z_peak_no_X_speed) ... ok
+test_11_YZ_G_signs_and_plane_binding (test_yz_revision.YZRevision.test_11_YZ_G_signs_and_plane_binding) ... ok
+test_24_mixed_snapshot_retries_do_not_count_as_new_cabinet_samples (test_yz_revision.YZRevision.test_24_mixed_snapshot_retries_do_not_count_as_new_cabinet_samples) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 0.451s
+
+OK
+Blocked device or network attempts: []

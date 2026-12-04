@@ -1,0 +1,35 @@
+test_CB3_jacobian_with_measured_tool_translation (test_h_core.CoreTests.test_CB3_jacobian_with_measured_tool_translation) ... ok
+test_calibration_fit_uses_both_known_axes (test_h_core.CoreTests.test_calibration_fit_uses_both_known_axes) ... ok
+test_cross_term_matrix_direction_and_single_unit_conversion (test_h_core.CoreTests.test_cross_term_matrix_direction_and_single_unit_conversion) ... ok
+test_deadzone_disabled_and_enabled_recorded (test_h_core.CoreTests.test_deadzone_disabled_and_enabled_recorded) ... ok
+test_distinct_pair_repeat_no_redifference (test_h_core.CoreTests.test_distinct_pair_repeat_no_redifference) ... ok
+test_empty_singular_bad_units_rejected (test_h_core.CoreTests.test_empty_singular_bad_units_rejected) ... ok
+test_fake_hardware_only_one_nominal_path_no_moveJ_or_shadow_writes (test_h_core.CoreTests.test_fake_hardware_only_one_nominal_path_no_moveJ_or_shadow_writes) ... [机器人] 已请求 stopL 减速停止。
+ok
+test_integrated_tangent_cap_not_direct_force_clip (test_h_core.CoreTests.test_integrated_tangent_cap_not_direct_force_clip) ... ok
+test_invalid_old_relocalized_order_break_chain (test_h_core.CoreTests.test_invalid_old_relocalized_order_break_chain) ... ok
+test_latest_invalid_replaces_valid (test_h_core.CoreTests.test_latest_invalid_replaces_valid) ... ok
+test_locked_csv_per_policy (test_h_core.CoreTests.test_locked_csv_per_policy) ... ok
+test_no_servo_or_speed_sender_or_unlock_in_H_entry_modules (test_h_core.CoreTests.test_no_servo_or_speed_sender_or_unlock_in_H_entry_modules) ... ok
+test_owned_single_slot_and_overwrite_count (test_h_core.CoreTests.test_owned_single_slot_and_overwrite_count) ... ok
+test_qd_rad_and_current_six_checked_without_substitution (test_h_core.CoreTests.test_qd_rad_and_current_six_checked_without_substitution) ... ok
+test_two_bands_change_submitted_entire_path_accel_only (test_h_core.CoreTests.test_two_bands_change_submitted_entire_path_accel_only) ... ok
+test_virtual_step_and_net_limits_and_no_integration (test_h_core.CoreTests.test_virtual_step_and_net_limits_and_no_integration) ... ok
+test_visual_and_capture_configs_namespace_isolated (test_h_core.CoreTests.test_visual_and_capture_configs_namespace_isolated) ... ok
+test_C_guard_fault_still_stops_with_empty_vision (test_h_extra.ExtraTests.test_C_guard_fault_still_stops_with_empty_vision) ... ok
+test_real_E_tracking_source_equivalence_on_real_video (test_h_extra.ExtraTests.test_real_E_tracking_source_equivalence_on_real_video) ... ok
+test_stop_API_error_still_records_feedback (test_h_extra.ExtraTests.test_stop_API_error_still_records_feedback) ... ok
+test_transient_tick_write_failure_keeps_first_cause_and_RAW (test_h_extra.ExtraTests.test_transient_tick_write_failure_keeps_first_cause_and_RAW) ... ok
+test_01_completed_archive_rms_raw_release_after_zip (test_h_integration.PipelineTests.test_01_completed_archive_rms_raw_release_after_zip) ... ok
+test_02_actual_E_tracking_failure_observed_not_actual_stop (test_h_integration.PipelineTests.test_02_actual_E_tracking_failure_observed_not_actual_stop) ... ok
+test_03_age_threshold_observed_only (test_h_integration.PipelineTests.test_03_age_threshold_observed_only) ... ok
+test_04_manual_stop_abnormal_zip_trigger_linkage_and_RAW_kept (test_h_integration.PipelineTests.test_04_manual_stop_abnormal_zip_trigger_linkage_and_RAW_kept) ... ok
+test_05_consumer_crash_preserves_RAW_and_first_cause (test_h_integration.PipelineTests.test_05_consumer_crash_preserves_RAW_and_first_cause) ... ok
+test_06_package_failure_keeps_RAW_and_recoverable_without_deletion (test_h_integration.PipelineTests.test_06_package_failure_keeps_RAW_and_recoverable_without_deletion) ... ok
+test_07_hardware_precheck_missing_calibration_never_connects (test_h_integration.PipelineTests.test_07_hardware_precheck_missing_calibration_never_connects) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 13.149s
+
+OK
+Blocked device or network attempts: []

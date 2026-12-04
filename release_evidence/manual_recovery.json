@@ -1,0 +1,20 @@
+{
+  "receipt": {
+    "action": "manual_unlock",
+    "time_ns": 1796100407772061500,
+    "controller": "192.168.125.12",
+    "old_run_directory": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r4\\old",
+    "old_run_id": "old",
+    "old_lease_id": "8ceb4dbc8d454c90b540b3325dacb656",
+    "old_reason": "unknown communication state",
+    "reason": "fixture operator checked pendant and no sender",
+    "operator_pid": 2596,
+    "field_confirmed": true,
+    "operator_confirmed": true,
+    "no_control_connection_created": true,
+    "no_motion_sent": true
+  },
+  "active_rejected": true,
+  "connected_rejected": true,
+  "late_callback_safe": true
+}

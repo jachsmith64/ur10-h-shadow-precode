@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "calibration_id": "UNCONFIGURED",
+  "valid": false,
+  "kind": "field",
+  "date": "",
+  "camera_serial": "DA8770877",
+  "placement_id": "",
+  "reference_definition": "new static image reference each run; relative displacement only",
+  "board_inner_corners": [
+    11,
+    8
+  ],
+  "square_mm": 3.0,
+  "input_units": "visual_um",
+  "output_units": "base_um",
+  "G_visual_rows_robot_columns": null,
+  "matrix_definition": "[visual_u_um,visual_v_um]^T = G @ [base_Y_um,base_Z_um]^T; baseYZ = inverse(G) @ visualUV; image u right,v down",
+  "max_condition": 10.0,
+  "validated_known_displacements": [],
+  "note": "YZ field template, camera DA8770877. Invalid until actual independent Y/Z point pairs are fitted; s and pixel coordinates must come from the same calibration. No synthetic coefficients.",
+  "plane": "YZ",
+  "base_axes": [
+    "Y",
+    "Z"
+  ]
+}

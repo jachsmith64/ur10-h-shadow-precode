@@ -1,0 +1,166 @@
+{
+  "result": {
+    "outcome": "completed",
+    "directory": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_transient\\20261201_124642_dd96fb20e8",
+    "zip": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_transient\\packages\\H_CB3_20261201_124642_dd96fb20e8_standard_SHADOW_completed.zip",
+    "raw_cleanup": {
+      "allowed": false,
+      "removed": [],
+      "errors": [],
+      "remaining": [
+        {
+          "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_transient\\20261201_124642_dd96fb20e8\\segments\\camera_check\\frames.raw",
+          "relative_path": "segments/camera_check/frames.raw",
+          "bytes": 33792,
+          "status": "exists_at_pack_time"
+        },
+        {
+          "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_transient\\20261201_124642_dd96fb20e8\\segments\\nominal_trial\\frames.raw",
+          "relative_path": "segments/nominal_trial/frames.raw",
+          "bytes": 254976,
+          "status": "exists_at_pack_time"
+        },
+        {
+          "path": "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4\\validation\\r1\\fake_runs\\r4_transient\\20261201_124642_dd96fb20e8\\segments\\static_reference_baseline\\frames.raw",
+          "relative_path": "segments/static_reference_baseline/frames.raw",
+          "bytes": 67584,
+          "status": "exists_at_pack_time"
+        }
+      ],
+      "reason": "abnormal/incomplete/unverified: retain RAW"
+    },
+    "run_id": "20261201_124642_dd96fb20e8",
+    "warnings": [
+      {
+        "code": "start_recheck_recovered",
+        "phase": "static_reference_baseline",
+        "count": 1,
+        "first_host_ns": 81373029145600,
+        "units": "SI and ms",
+        "thresholds": {
+          "pose_position_tolerance_m": 0.005,
+          "pose_rotation_tolerance_rad": 0.05,
+          "stationary_tcp_linear_m_s": 0.002,
+          "stationary_tcp_angular_rad_s": 0.02,
+          "stationary_joint_rad_s": 0.02,
+          "direction_speed_m_s": 0.0001,
+          "motion_poll_s": 0.01,
+          "stop_feedback_deadline_s": 0.25,
+          "stop_feedback_poll_s": 0.01,
+          "stop_feedback_max_host_age_ms": 300.0,
+          "stop_stationary_samples": 2,
+          "stop_worker_join_s": 3.0,
+          "warning_recheck_factor": 1.2
+        },
+        "last_host_ns": 81373029145600,
+        "last_actual": [
+          {
+            "position_m": 0.0,
+            "rotation_rad": 0.0,
+            "host_ns": 81372973760600,
+            "robot_timestamp_s": 81372.973761,
+            "safety_mode": 1,
+            "fresh": true,
+            "stationary": false,
+            "actual_tcp_speed": [
+              0.0021,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            "actual_qd_rad_s": [
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "thresholds": {
+              "pose_position_tolerance_m": 0.005,
+              "pose_rotation_tolerance_rad": 0.05,
+              "stationary_tcp_linear_m_s": 0.002,
+              "stationary_tcp_angular_rad_s": 0.02,
+              "stationary_joint_rad_s": 0.02,
+              "direction_speed_m_s": 0.0001,
+              "motion_poll_s": 0.01,
+              "stop_feedback_deadline_s": 0.25,
+              "stop_feedback_poll_s": 0.01,
+              "stop_feedback_max_host_age_ms": 300.0,
+              "stop_stationary_samples": 2,
+              "stop_worker_join_s": 3.0
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "warnings": [
+    {
+      "code": "start_recheck_recovered",
+      "phase": "static_reference_baseline",
+      "count": 1,
+      "first_host_ns": 81373029145600,
+      "units": "SI and ms",
+      "thresholds": {
+        "pose_position_tolerance_m": 0.005,
+        "pose_rotation_tolerance_rad": 0.05,
+        "stationary_tcp_linear_m_s": 0.002,
+        "stationary_tcp_angular_rad_s": 0.02,
+        "stationary_joint_rad_s": 0.02,
+        "direction_speed_m_s": 0.0001,
+        "motion_poll_s": 0.01,
+        "stop_feedback_deadline_s": 0.25,
+        "stop_feedback_poll_s": 0.01,
+        "stop_feedback_max_host_age_ms": 300.0,
+        "stop_stationary_samples": 2,
+        "stop_worker_join_s": 3.0,
+        "warning_recheck_factor": 1.2
+      },
+      "last_host_ns": 81373029145600,
+      "last_actual": [
+        {
+          "position_m": 0.0,
+          "rotation_rad": 0.0,
+          "host_ns": 81372973760600,
+          "robot_timestamp_s": 81372.973761,
+          "safety_mode": 1,
+          "fresh": true,
+          "stationary": false,
+          "actual_tcp_speed": [
+            0.0021,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "actual_qd_rad_s": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "thresholds": {
+            "pose_position_tolerance_m": 0.005,
+            "pose_rotation_tolerance_rad": 0.05,
+            "stationary_tcp_linear_m_s": 0.002,
+            "stationary_tcp_angular_rad_s": 0.02,
+            "stationary_joint_rad_s": 0.02,
+            "direction_speed_m_s": 0.0001,
+            "motion_poll_s": 0.01,
+            "stop_feedback_deadline_s": 0.25,
+            "stop_feedback_poll_s": 0.01,
+            "stop_feedback_max_host_age_ms": 300.0,
+            "stop_stationary_samples": 2,
+            "stop_worker_join_s": 3.0
+          }
+        }
+      ]
+    }
+  ]
+}

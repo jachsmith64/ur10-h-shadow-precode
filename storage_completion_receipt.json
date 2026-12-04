@@ -1,0 +1,118 @@
+{
+  "status": "accepted",
+  "requested_scope": "H program runtime and every default input/output on D:",
+  "audit": "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\validation\\complete_D_20261203_192229",
+  "started_ns": 1796296949736565400,
+  "real_hardware": false,
+  "original_recordings_preserved": true,
+  "research_baseline_freeze": false,
+  "recordings": [
+    {
+      "kind": "video",
+      "source": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_HIK.avi",
+      "target": "D:\\UR10_Data\\H_GROUP\\replay_inputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_HIK.avi",
+      "bytes": 60330672,
+      "sha256": "b7fbc73ca9d854cb561b86e8e324c774737f9a698aba1805128191ef2018517f",
+      "original_modified_ns": 1788259273188264400
+    },
+    {
+      "kind": "sidecar",
+      "source": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_FRAME_TIMESTAMPS.csv",
+      "target": "D:\\UR10_Data\\H_GROUP\\replay_inputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_FRAME_TIMESTAMPS.csv",
+      "bytes": 37821,
+      "sha256": "d2740fc3dd5ff650dd564fae8b8a67fcae17338fc0281a0a867f9072f45ab2c5",
+      "original_modified_ns": 1788259273188264400
+    },
+    {
+      "kind": "robot_log",
+      "source": "C:\\Users\\kinli\\Documents\\ChatGPT\\ur10实验\\UR10_vibration_pretest\\UR10_vibration_pretest_v1\\UR10_vibration_pretest\\outputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_UR10.txt",
+      "target": "D:\\UR10_Data\\H_GROUP\\replay_inputs\\20260901_184044_B05\\20260901_184044_B05_X_P05_R01_UR10.txt",
+      "bytes": 660469,
+      "sha256": "6b3265ac168c37096f5d29d5d5ea678c896f322e63fe70010247223992b541a1",
+      "original_modified_ns": 1788259273188264400
+    }
+  ],
+  "python": {
+    "executable": "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\.venv\\Scripts\\python.exe",
+    "base_prefix": "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\.python312",
+    "paths": [
+      "",
+      "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\.python312\\python312.zip",
+      "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\.python312\\DLLs",
+      "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\.python312\\Lib",
+      "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\.python312",
+      "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\.venv",
+      "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\.venv\\Lib\\site-packages"
+    ],
+    "numpy": "2.5.3",
+    "opencv": "5.0.0",
+    "scipy": "1.18.1"
+  },
+  "changed_files": [
+    "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4_2\\configs\\h_replay_example.json",
+    "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\configs\\h_replay_example.json",
+    "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4_2\\configs\\h_local_paths.json",
+    "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\configs\\h_local_paths.json",
+    "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4_2\\configs\\h_config.json",
+    "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\configs\\h_config.json",
+    "C:\\Users\\kinli\\Documents\\ChatGPT\\机械臂阻抗控制\\H_UR10_CB3_SHADOW_V1_R4_2\\configs\\h_yz_config.json",
+    "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\configs\\h_yz_config.json",
+    "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\runtime_location.py",
+    "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\bootstrap.py",
+    "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\run_H_ui.bat",
+    "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\src\\h_group\\ui.py",
+    "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\tools\\complete_d_storage.py",
+    "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\tools\\verify_complete_d_storage.py"
+  ],
+  "python_manifest": "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\validation\\complete_D_20261203_192229\\python_file_manifest.json",
+  "dependency_files_verified": 13434,
+  "completed_ns": 1796297057583659600,
+  "acceptance": "D:\\UR10_Data\\H_GROUP\\H_UR10_CB3_SHADOW_V1_R4_2\\validation\\complete_D_20261203_192229\\acceptance.json",
+  "final_changed_files_sha256": [
+    {
+      "file": "runtime_location.py",
+      "sha256": "683be99e6b8d843134f397d6f10080b81c697adf80194d80f81eb507a2886aea"
+    },
+    {
+      "file": "bootstrap.py",
+      "sha256": "27dfa13c4c0f60c4b77932346caf4cb5ce56d20a87d45112a79e7e443108b9a0"
+    },
+    {
+      "file": "run_H_ui.bat",
+      "sha256": "fa4c00db991412f586a8f41027fbc225376367ec3b6421b821baf2460e552297"
+    },
+    {
+      "file": "src/h_group/ui.py",
+      "sha256": "db413f76f70a983e7021c3e2a680653113c845fb2aa4b075a7bc4d7fa8aee010"
+    },
+    {
+      "file": "configs/h_replay_example.json",
+      "sha256": "40325eb144b426763122f8da9c7b789bebd11a63db30257f7c87fb62d1951f0d"
+    },
+    {
+      "file": "configs/h_local_paths.json",
+      "sha256": "45a7c2b2affcfcb3b472db8eb214e4fef59e8cd7098be3aa54bbecabd2cf1a3e"
+    },
+    {
+      "file": "configs/h_config.json",
+      "sha256": "cb0db5fe0796b0fc788946736093470eb5747d9aef80fc951716f5c499141ba8"
+    },
+    {
+      "file": "configs/h_yz_config.json",
+      "sha256": "b70f889c373bd23369d8a035dbd9d0cced721b5c455a076255f7b83f4f8b8024"
+    },
+    {
+      "file": "H_D_STORAGE_REVIEW.md",
+      "sha256": "383db88b04cb20faeece862e9ea9bdad594a95f7a41393d28999ce0e072deacd"
+    },
+    {
+      "file": "tools/complete_d_storage.py",
+      "sha256": "727bd0f144f1d0611a7942d642409f9fd76e473715cd4d02516efa18132fabb8"
+    },
+    {
+      "file": "tools/verify_complete_d_storage.py",
+      "sha256": "2fc99593a146ad5979ae4a43a18f5d923d8dfdada653597e315660b6b8173c51"
+    }
+  ],
+  "GUI_visual_review": "Inspected advanced_all_D.png: all six path fields visibly show D:; original real replay completed."
+}

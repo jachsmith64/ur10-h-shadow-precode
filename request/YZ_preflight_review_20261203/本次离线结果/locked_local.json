@@ -1,0 +1,50 @@
+{
+  "all_passed": true,
+  "reference_bundle_sha256": "10e53d6c997e188a8cfe27b470cfc2b5e6f6a38caaa26b888f4f35e20ab55ddb",
+  "locked_math_sha256": "90c439136ee83c7f1cd190f7e27b76fa58dbe1d2f4a98f1d1532798156bedb35",
+  "controller_wrapper_sha256": "cf36fba2ec94d3a0eaa0d2b0a490df81a30789906208704d272e3ca9298963b6",
+  "tolerance": "state exactly equal; coefficients/forces/tangent rtol=atol=1e-12",
+  "reset_rule": "reset once at each policy own CSV start; no cross-policy trajectory reuse",
+  "policies": [
+    {
+      "policy": "L3400",
+      "csv": "/workspace/scratch/cc47bc5f9bf5/yz_review/candidate/provenance/locked_reference/L3400_R01_5x64.csv",
+      "csv_sha256": "ccb7af871395a7d56d7c56f34b121224e41181fa032d99d0a4617c2bed5fb2e0",
+      "rows": 971,
+      "passed": true,
+      "max_abs_error": {
+        "arm": 0.0,
+        "off": 0.0,
+        "low": 0.0,
+        "B": 0.0,
+        "mu_eff": 0.0,
+        "F_spring_N": 0.0,
+        "F_linear_N": 0.0,
+        "F_shear_N": 0.0,
+        "F_requested_N": 0.0,
+        "tangent": 0.0
+      },
+      "mismatches_first_20": []
+    },
+    {
+      "policy": "Szero",
+      "csv": "/workspace/scratch/cc47bc5f9bf5/yz_review/candidate/provenance/locked_reference/Szero_R01_5x64.csv",
+      "csv_sha256": "4e982a0d511e46507956f3166096af7b23d52d4106cd9885281e311e4b30d498",
+      "rows": 971,
+      "passed": true,
+      "max_abs_error": {
+        "arm": 0.0,
+        "off": 0.0,
+        "low": 0.0,
+        "B": 0.0,
+        "mu_eff": 0.0,
+        "F_spring_N": 0.0,
+        "F_linear_N": 0.0,
+        "F_shear_N": 0.0,
+        "F_requested_N": 0.0,
+        "tangent": 0.0
+      },
+      "mismatches_first_20": []
+    }
+  ]
+}

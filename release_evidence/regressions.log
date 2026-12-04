@@ -1,0 +1,25 @@
+test_01_blocked_manual_stop (test_review_regression.ReviewRegression.test_01_blocked_manual_stop) ... [机器人] 已请求 stopL 减速停止。
+ok
+test_02_deadline_while_camera_blocked (test_review_regression.ReviewRegression.test_02_deadline_while_camera_blocked) ... [机器人] 已请求 stopL 减速停止。
+ok
+test_03_capture_fault_signals_before_flush_finishes (test_review_regression.ReviewRegression.test_03_capture_fault_signals_before_flush_finishes) ... [机器人] 已请求 stopL 减速停止。
+ok
+test_04_stop_error_and_moving_feedback_cannot_complete_or_release (test_review_regression.ReviewRegression.test_04_stop_error_and_moving_feedback_cannot_complete_or_release) ... ok
+test_05_repeated_static_feedback_does_not_establish_stop (test_review_regression.ReviewRegression.test_05_repeated_static_feedback_does_not_establish_stop) ... [机器人] 已请求 stopL 减速停止。
+ok
+test_06_missing_timestamps_cannot_release_raw (test_review_regression.ReviewRegression.test_06_missing_timestamps_cannot_release_raw) ... [机器人] 已请求 stopL 减速停止。
+ok
+test_07_pose_drift_never_submits (test_review_regression.ReviewRegression.test_07_pose_drift_never_submits) ... ok
+test_08_idle_progress_never_proves_motion (test_review_regression.ReviewRegression.test_08_idle_progress_never_proves_motion) ... [机器人] 已请求 stopL 减速停止。
+ok
+test_09_long_confirmation_and_slow_preflight (test_review_regression.ReviewRegression.test_09_long_confirmation_and_slow_preflight) ... [机器人] 已请求 stopL 减速停止。
+ok
+test_10_hidden_vision_break_and_stale_virtual_history (test_review_regression.ReviewRegression.test_10_hidden_vision_break_and_stale_virtual_history) ... ok
+test_11_reversal_requires_stage_and_contiguity_and_uses_one_peak (test_review_regression.ReviewRegression.test_11_reversal_requires_stage_and_contiguity_and_uses_one_peak) ... ok
+test_12_eight_tick_elapsed_time_is_measured_from_ticks (test_review_regression.ReviewRegression.test_12_eight_tick_elapsed_time_is_measured_from_ticks) ... ok
+
+----------------------------------------------------------------------
+Ran 12 tests in 19.929s
+
+OK
+Blocked device or network attempts: []

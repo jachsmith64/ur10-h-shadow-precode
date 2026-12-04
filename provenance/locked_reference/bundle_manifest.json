@@ -1,0 +1,37 @@
+{
+  "bundle": "C:\\Users\\kinli\\Downloads\\H_逐拍核对参考.zip",
+  "bundle_sha256": "10e53d6c997e188a8cfe27b470cfc2b5e6f6a38caaa26b888f4f35e20ab55ddb",
+  "entries": [
+    {
+      "member": "blind/blind_sim.py",
+      "local": "blind_sim.py",
+      "bytes": 6002,
+      "sha256": "114508f0f87b95293052763cbf8c80bba089dbf8fa8c9d595815890b26db4c26"
+    },
+    {
+      "member": "relief/run.py",
+      "local": "relief_run.py",
+      "bytes": 6578,
+      "sha256": "9cd40194aa4e647592c3a9259bcdd51f35985dc76808e178d1016df828011261"
+    },
+    {
+      "member": "work/native/bound/v02_runtime/source_A/01_工程/sfc.py",
+      "local": "sfc.py",
+      "bytes": 3993,
+      "sha256": "6eec22bbcd69065ef8ab39912b0f033f9a07b69ac1d47b02a60e4927ecb297ce"
+    },
+    {
+      "member": "L3400_R01_5x64.csv",
+      "local": "L3400_R01_5x64.csv",
+      "bytes": 140668,
+      "sha256": "ccb7af871395a7d56d7c56f34b121224e41181fa032d99d0a4617c2bed5fb2e0"
+    },
+    {
+      "member": "Szero_R01_5x64.csv",
+      "local": "Szero_R01_5x64.csv",
+      "bytes": 193348,
+      "sha256": "4e982a0d511e46507956f3166096af7b23d52d4106cd9885281e311e4b30d498"
+    }
+  ],
+  "extraction": "AST-selected Rule classes, clipped_mu and force_terms; only L3400/Szero policies exposed"
+}

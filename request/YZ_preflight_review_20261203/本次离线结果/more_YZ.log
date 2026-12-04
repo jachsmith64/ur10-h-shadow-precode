@@ -1,0 +1,10 @@
+test_15_nine_and_four_point_YZ_save_reload_and_reference_fingerprint (test_yz_additional.AdditionalYZ.test_15_nine_and_four_point_YZ_save_reload_and_reference_fingerprint) ... ok
+test_16_registration_two_process_exclusion_version_cancel_write_failure_and_cleanup (test_yz_additional.AdditionalYZ.test_16_registration_two_process_exclusion_version_cancel_write_failure_and_cleanup) ... ok
+test_17_actual_C_sender_both_scales_all_72_commands (test_yz_additional.AdditionalYZ.test_17_actual_C_sender_both_scales_all_72_commands) ... ok
+test_18_plan_98_9_99_and_hard_faults_override_2mm_warning (test_yz_additional.AdditionalYZ.test_18_plan_98_9_99_and_hard_faults_override_2mm_warning) ... ok
+test_22_stopL_rejected_timeout_stale_and_known_idle (test_yz_supplement.SupplementYZ.test_22_stopL_rejected_timeout_stale_and_known_idle) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 15.108s
+
+OK

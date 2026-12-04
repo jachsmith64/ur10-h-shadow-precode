@@ -1,0 +1,17 @@
+{
+  "UI_return_ms": 0.089388,
+  "click": 27756371723653,
+  "operation_ended": "MotionAborted",
+  "stop_before_release": false,
+  "release": 27756552367564,
+  "stop_calls": [
+    [
+      2.0,
+      27756552786698
+    ]
+  ],
+  "command_count": 1,
+  "button_to_stopL_ms": 181.063045,
+  "button_to_release_ms": 180.643911,
+  "worker_woke_ms": 0.553382
+}

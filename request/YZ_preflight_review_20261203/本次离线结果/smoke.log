@@ -1,0 +1,8 @@
+test_12_one_H2_V_and_reference_normals_with_real_sampling_monitor (test_yz_pipeline.YZPipeline.test_12_one_H2_V_and_reference_normals_with_real_sampling_monitor) ... ok
+test_13_active_manual_stop_is_stopL_2_once_no_reset (test_yz_pipeline.YZPipeline.test_13_active_manual_stop_is_stopL_2_once_no_reset) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 10.043s
+
+OK
+Blocked device or network attempts: []

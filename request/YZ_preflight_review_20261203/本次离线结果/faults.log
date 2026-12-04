@@ -1,0 +1,8 @@
+test_20_reset_fast_stop_with_blocked_event_writer (test_yz_pipeline.YZPipeline.test_20_reset_fast_stop_with_blocked_event_writer) ... ok
+test_21_C_receive_observer_trips_on_four_fresh_X_only_speed_samples (test_yz_pipeline.YZPipeline.test_21_C_receive_observer_trips_on_four_fresh_X_only_speed_samples) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 5.233s
+
+OK
+Blocked device or network attempts: []

@@ -1,0 +1,35 @@
+{
+  "missing": {
+    "UI_mode": "YZ",
+    "planned_plane": "XY",
+    "admission_errors": [],
+    "first_A04_offset_mm": [
+      13.0,
+      0.0,
+      0.0
+    ],
+    "real_motion_sent": 0
+  },
+  "XY": {
+    "UI_mode": "YZ",
+    "planned_plane": "XY",
+    "admission_errors": [],
+    "first_A04_offset_mm": [
+      13.0,
+      0.0,
+      0.0
+    ],
+    "real_motion_sent": 0
+  },
+  "YZ": {
+    "UI_mode": "YZ",
+    "planned_plane": "YZ",
+    "admission_errors": [],
+    "first_A04_offset_mm": [
+      0.0,
+      13.0,
+      0.0
+    ],
+    "real_motion_sent": 0
+  }
+}

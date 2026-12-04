@@ -1,0 +1,36 @@
+test_01_new_and_larger_configuration_reaches_real_preflight_and_send (test_r4_regression.R4Regression.test_01_new_and_larger_configuration_reaches_real_preflight_and_send) ... [机器人] 已请求 stopL 减速停止。
+[机器人] 已请求 stopL 减速停止。
+ok
+test_02_transient_excess_warns_and_keeps_raw_without_early_stop (test_r4_regression.R4Regression.test_02_transient_excess_warns_and_keeps_raw_without_early_stop) ... [机器人] 已请求 stopL 减速停止。
+ok
+test_03_in_flight_and_directional_drift_still_rejected_with_wide_thresholds (test_r4_regression.R4Regression.test_03_in_flight_and_directional_drift_still_rejected_with_wide_thresholds) ... ok
+test_04_manual_recovery_rejects_active_owner_then_isolates_unknown (test_r4_regression.R4Regression.test_04_manual_recovery_rejects_active_owner_then_isolates_unknown) ... ok
+test_05_orphan_R3_lock_and_process_exclusion (test_r4_regression.R4Regression.test_05_orphan_R3_lock_and_process_exclusion) ... ok
+test_06_final_zip_checks_runtime_evidence_after_directory_verification (test_r4_regression.R4Regression.test_06_final_zip_checks_runtime_evidence_after_directory_verification) ... [机器人] 已请求 stopL 减速停止。
+[机器人] 已请求 stopL 减速停止。
+[机器人] 已请求 stopL 减速停止。
+[机器人] 已请求 stopL 减速停止。
+ok
+test_07_disconnected_after_once_error_warns_and_releases (test_r4_regression.R4Regression.test_07_disconnected_after_once_error_warns_and_releases) ... [机器人] 已请求 stopL 减速停止。
+ok
+test_08_UI_recovery_two_confirmations_without_control (test_r4_regression.R4Regression.test_08_UI_recovery_two_confirmations_without_control) ... ERROR
+test_09_ordered_window_short_under_5ms_completes_with_warning_and_raw (test_r4_regression.R4Regression.test_09_ordered_window_short_under_5ms_completes_with_warning_and_raw) ... [机器人] 已请求 stopL 减速停止。
+ok
+
+======================================================================
+ERROR: test_08_UI_recovery_two_confirmations_without_control (test_r4_regression.R4Regression.test_08_UI_recovery_two_confirmations_without_control)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/workspace/scratch/cc47bc5f9bf5/yz_review/candidate/tests/test_r4_regression.py", line 162, in test_08_UI_recovery_two_confirmations_without_control
+    root=tk.Tk();root.withdraw();app=App(root)
+         ^^^^^^^
+  File "/opt/codex/runtimes/codex-primary-runtime/dependencies/python/lib/python3.12/tkinter/__init__.py", line 2346, in __init__
+    self.tk = _tkinter.create(screenName, baseName, className, interactive, wantobjects, useTk, sync, use)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_tkinter.TclError: no display name and no $DISPLAY environment variable
+
+----------------------------------------------------------------------
+Ran 9 tests in 20.681s
+
+FAILED (errors=1)
+Blocked device or network attempts: []

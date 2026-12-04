@@ -1,0 +1,75 @@
+{
+  "sparse": {
+    "0.008": {
+      "speed_x_mm_s": 160,
+      "count": 4,
+      "span_s": 0.024,
+      "triggers": [
+        4
+      ],
+      "max_count": 4,
+      "gaps": 0
+    },
+    "0.016": {
+      "speed_x_mm_s": 160,
+      "count": 126,
+      "span_s": 2.0,
+      "triggers": [],
+      "max_count": 1,
+      "gaps": 125
+    }
+  },
+  "rejected": {
+    "fake_stopL_calls": [
+      2.0
+    ],
+    "stop_request": "error",
+    "stationary": true,
+    "cleanup_pending": false,
+    "old_lock_present": false,
+    "second_owner_acquired": true,
+    "close_error": null,
+    "same_batch_cancelled": true,
+    "moveL_calls": 0
+  },
+  "margin": {
+    "validated_actual_mm": 98.94999999999999,
+    "final_actual_mm": 99.02,
+    "nominal_envelope_max_mm": 98.94999999999999,
+    "send_difference_mm": 0.0700000000000145,
+    "moveL_calls": 1,
+    "error": null
+  },
+  "tool": {
+    "cog_readback": "[NaN, 0.5, 0.0] m",
+    "registered_cog": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "tool_check_error": null,
+    "batch_B_admission_errors": {
+      "nan": [],
+      "infinite": [],
+      "added_exceeds_total": []
+    }
+  },
+  "gap": {
+    "batch_state": "running",
+    "queue_position": [
+      "completed",
+      "not_started"
+    ],
+    "same_cabinet_gate_exists": false,
+    "child_exit": 0,
+    "child": {
+      "second_process_acquired": true,
+      "version_changed": true,
+      "confirmed": true,
+      "center_unchanged": true
+    },
+    "final_batch_state": "aborted",
+    "batch_reason": "InterruptedError('趟间停止')",
+    "calls": 0
+  }
+}

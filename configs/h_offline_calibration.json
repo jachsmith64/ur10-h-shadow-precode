@@ -1,0 +1,8 @@
+{
+  "schema_version":1,"calibration_id":"OFFLINE_CROSS_TERMS_TEST_ONLY","valid":true,"kind":"offline_test",
+  "date":"2026-11-27","camera_serial":"OFFLINE","placement_id":"NOT_FIELD",
+  "reference_definition":"first valid image; arbitrary cross-term test calibration, not actual B05 metrology",
+  "board_inner_corners":[11,8],"square_mm":3.0,"input_units":"visual_um","output_units":"base_um",
+  "G_visual_rows_robot_columns":[[1.2,0.3],[-0.2,0.9]],"max_condition":10.0,
+  "validated_known_displacements":[],"note":"Only pipeline/matrix-direction validation. Hardware formal trial rejects this file."
+}
