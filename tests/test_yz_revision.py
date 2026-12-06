@@ -109,12 +109,25 @@ class YZRevision(unittest.TestCase):
                 tx.preview()
                 with self.assertRaises(ValueError):tx.commit(first_confirmed=True,second_confirmed=False)
                 self.assertFalse(tx.path.exists())
-                tx.receiver_factory=lambda _:Receiver((C[0]+.001,*C[1:]))
+                tx.receiver_factory=lambda _:Receiver((C[0]+.006,*C[1:]))
                 with self.assertRaises(ValueError):tx.commit(first_confirmed=True,second_confirmed=True)
                 self.assertFalse(tx.path.exists())
+                drifted=(C[0]+.004,C[1],C[2],C[3]+.004,C[4],C[5])
+                tx.receiver_factory=lambda _:Receiver(drifted)
+                value=tx.commit(first_confirmed=True,second_confirmed=True)
+                self.assertEqual(tuple(value['tcp_pose_m_rotvec_rad']),drifted)
             finally:tx.close()
-            save_json(Path(folder)/'tcp_guard_alarm.json',dict(latched=True))
-            with self.assertRaises(ValueError):registration(folder)
+            alarm=Path(folder)/'tcp_guard_alarm.json';save_json(alarm,dict(latched=True,reason='old placement'))
+            old_alarm=alarm.read_bytes();tx=registration(folder,pose=(C[0]+.2,*C[1:]))
+            try:
+                tx.preview();self.assertEqual(alarm.read_bytes(),old_alarm)
+                with self.assertRaises(ValueError):tx.commit(first_confirmed=True,second_confirmed=False)
+                self.assertEqual(alarm.read_bytes(),old_alarm)
+                value=tx.commit(first_confirmed=True,second_confirmed=True)
+                self.assertEqual((tx.record_dir/'previous_alarm.json').read_bytes(),old_alarm)
+                self.assertFalse(alarm.exists())
+                self.assertEqual(TCPWorkspaceGuard(Path(folder),robot_ip='TEST_YZ',radius_m=.1).pose,tuple(value['tcp_pose_m_rotvec_rad']))
+            finally:tx.close()
 
     def test_06_real_100mm_sphere_boundaries_and_X_out_of_plane(self):
         with tempfile.TemporaryDirectory(dir=OUT) as folder:
@@ -186,5 +199,176 @@ class YZRevision(unittest.TestCase):
         self.assertIs(owner.read_state(),sample);self.assertEqual(owner._H_receive_statistics['discarded_mixed_snapshots'],4)
         self.assertEqual(owner._H_receive_statistics['coherent_reads'],1)
 
+
+
+class IdleGuardOriginTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        self.temp=tempfile.TemporaryDirectory(dir=OUT);self.addCleanup(self.temp.cleanup)
+        self.folder=Path(self.temp.name);self.directory=self.folder/'configs';self.directory.mkdir()
+        self.cfg=load_json(ROOT/'configs/h_yz_config.json')['motion_evidence']
+        self.addCleanup(patch.stopall)
+        patch('h_group.guard_registration.ROOT',self.folder).start()
+        patch('h_group.session_gate.GATE_ROOT',self.folder/'gate').start()
+        tx=GuardRegistration('TEST_YZ',self.cfg,directory=self.directory,receiver_factory=lambda _:Receiver(C))
+        try:tx.preview();self.previous=tx.commit(first_confirmed=True,second_confirmed=True)
+        finally:tx.close()
+        self.path=self.directory/'tcp_guard_reference.json';self.alarm=self.directory/'tcp_guard_alarm.json'
+        save_json(self.alarm,dict(latched=True,reason='old placement'))
+        self.old_alarm=self.alarm.read_bytes();self.new_pose=(C[0]+.2,*C[1:])
+
+    def origin(self):
+        from h_group.guard_registration import stationary_samples
+        evidence=[]
+        class Paused(Receiver):
+            def getRuntimeState(self):return 4
+        rows=stationary_samples('TEST_YZ',self.cfg,threading.Event(),receiver_factory=lambda _:Paused(self.new_pose),
+            diagnostic=evidence.append,require_program_stopped=False)
+        current=rows[-1];current.synthetic=True
+        current.origin_receive_evidence=dict(evidence[-1],synthetic=True)
+        return current
+
+    def lease(self):
+        from h_group.session_gate import BatchLeaseState
+        batch=BatchLeaseState('TEST_YZ',self.folder/'task')
+        self.addCleanup(batch.finish)
+        return batch
+
+    def sync(self,batch,current=None,stop=None):
+        from h_group.guard_registration import register_idle_origin
+        return register_idle_origin('TEST_YZ',self.cfg,current or self.origin(),stop or threading.Event(),batch_lease=batch)
+
+    def test_new_task_archives_alarm_and_previous_center_without_releasing_parent(self):
+        batch=self.lease();registered=self.sync(batch)
+        guard=TCPWorkspaceGuard(self.directory,robot_ip='TEST_YZ',radius_m=.1)
+        self.assertEqual(guard.pose,self.new_pose);self.assertFalse(guard.latched)
+        record=Path(registered['record_directory'])
+        self.assertEqual((record/'previous_alarm.json').read_bytes(),self.old_alarm)
+        self.assertEqual(load_json(record/'previous_reference.json'),self.previous)
+        receipt=load_json(record/'receipt.json')
+        self.assertEqual(receipt['status'],'committed');self.assertTrue(receipt['automatic'])
+        self.assertFalse(receipt['first_confirmed']);self.assertFalse(receipt['second_confirmed'])
+        self.assertEqual(load_json(record/'receive_evidence.json')[0]['status'],'stationary_proven')
+        self.assertTrue(batch.lease.owned);self.assertTrue(batch.lease._matches())
+        with self.assertRaises(RuntimeError):
+            GuardRegistration('TEST_YZ',self.cfg,directory=self.directory,receiver_factory=lambda _:Receiver(C))
+        with self.assertRaises(ValueError):self.sync(batch)
+
+    def test_invalid_cancelled_or_unreleased_origin_keeps_old_alarm_and_reference(self):
+        batch=self.lease();old=self.path.read_bytes()
+        for kind in ('cancelled','unreleased','stale','moving'):
+            with self.subTest(kind=kind):
+                current=self.origin();stop=threading.Event()
+                if kind=='cancelled':stop.set()
+                if kind=='unreleased':current.origin_receive_evidence['receive_closed']=False
+                if kind=='stale':current.host_ns-=400_000_000
+                if kind=='moving':current.actual_tcp_speed=(.01,0,0,0,0,0)
+                with self.assertRaises(ValueError):self.sync(batch,current,stop)
+                self.assertEqual(self.path.read_bytes(),old);self.assertEqual(self.alarm.read_bytes(),self.old_alarm)
+
+    def test_active_or_finished_batch_cannot_recenter_or_clear_alarm(self):
+        batch=self.lease();old=self.path.read_bytes()
+        batch.children.append(SimpleNamespace())
+        with self.assertRaises(ValueError):self.sync(batch)
+        batch.children.clear();batch.finish()
+        with self.assertRaises(ValueError):self.sync(batch)
+        self.assertEqual(self.path.read_bytes(),old);self.assertEqual(self.alarm.read_bytes(),self.old_alarm)
+
+    def test_alarm_archive_failure_leaves_latch_and_uncommitted_reference(self):
+        from unittest.mock import patch
+        import h_group.guard_registration as module
+        batch=self.lease();current=self.origin();real_replace=module.os.replace
+        def fail_alarm(source,target):
+            if Path(source)==self.alarm:raise OSError('injected archive failure')
+            return real_replace(source,target)
+        with patch.object(module.os,'replace',side_effect=fail_alarm):
+            with self.assertRaisesRegex(OSError,'archive failure'):self.sync(batch,current)
+        self.assertEqual(self.alarm.read_bytes(),self.old_alarm)
+        reference=load_json(self.path);record=self.directory/'guard_updates'/reference['registration_id']
+        self.assertEqual(load_json(record/'receipt.json')['status'],'prepared')
+        with self.assertRaises(WorkspaceAlarm):TCPWorkspaceGuard(self.directory,robot_ip='TEST_YZ',radius_m=.1)
+
+    def make_runner(self):
+        from h_group.characteristic_batch import CharacteristicRunner
+        runner=object.__new__(CharacteristicRunner)
+        runner.context=SimpleNamespace(ip='TEST_YZ',cfg={'motion_evidence':self.cfg})
+        runner.plan=SimpleNamespace(plane='YZ');runner.root=self.folder/'batch';runner.root.mkdir()
+        runner.summary={'timing':{}};runner.batch_lease=None;runner.origin=None;runner.guard_center=None;runner.guard_identity=None
+        runner.cancelled=threading.Event();runner.validate_runtime_binding=lambda:None
+        runner.notify=lambda *_:None;runner.admission_errors=lambda:[]
+        runner.save=lambda:save_json(runner.root/'batch_summary.json',runner.summary)
+        def opened():
+            guard=TCPWorkspaceGuard(self.directory,robot_ip='TEST_YZ',radius_m=.1)
+            if runner.guard_center is None:runner.guard_center=guard.pose
+            self.assertEqual(guard.pose,runner.guard_center)
+            runner.check_guard_identity(guard);guard.check(state(time.perf_counter(),pose=self.new_pose))
+            return guard
+        runner.open_session=opened
+        self.addCleanup(lambda:runner.finish_batch())
+        return runner
+
+    def test_prepare_recenter_once_and_runtime_latch_survives_reprepare(self):
+        from unittest.mock import patch
+        runner=self.make_runner()
+        with patch('h_group.characteristic_batch.read_batch_origin',side_effect=lambda *_:self.origin()) as reader:
+            runner.prepare();identity=dict(runner.guard_identity);runner.prepare()
+            self.assertEqual(reader.call_count,1);self.assertEqual(runner.guard_identity,identity)
+            self.assertEqual(load_json(runner.root/'fixed_guard_identity.json'),identity)
+            guard=TCPWorkspaceGuard(self.directory,robot_ip='TEST_YZ',radius_m=.1)
+            with self.assertRaises(WorkspaceAlarm):guard.trip('runtime breach',state(time.perf_counter(),pose=self.new_pose))
+            guard._alarm_thread.join(timeout=2.)
+            self.assertFalse(guard._alarm_thread.is_alive())
+            runtime_alarm=self.alarm.read_bytes()
+            with self.assertRaises(WorkspaceAlarm):runner.prepare()
+            self.assertEqual(self.alarm.read_bytes(),runtime_alarm);self.assertEqual(runner.guard_identity,identity)
+            self.assertEqual(reader.call_count,1)
+
+    def test_handoff_still_rejects_changed_guard_generation(self):
+        from unittest.mock import patch
+        runner=self.make_runner()
+        with patch('h_group.characteristic_batch.read_batch_origin',side_effect=lambda *_:self.origin()):runner.prepare()
+        changed=load_json(self.path);changed['version']='changed during batch';save_json(self.path,changed)
+        guard=SimpleNamespace(reference_path=self.path,reference=changed)
+        with self.assertRaisesRegex(RobotError,'批次中改变'):runner.check_guard_identity(guard)
+        self.assertTrue(load_json(runner.batch_lease.lease.path)['manual_recovery_required'])
+
+    def test_calibration_registers_before_camera_or_device_and_cannot_restart(self):
+        from unittest.mock import Mock,patch
+        from h_group.automatic_calibration import AutomaticCalibration
+        runner=object.__new__(AutomaticCalibration)
+        runner.site={'robot':{'ip':'TEST_YZ'}};runner.cfg={'motion_evidence':self.cfg}
+        runner.root=self.folder/'auto';runner.root.mkdir();runner.result={'state':'created'};runner.data={}
+        runner.cancelled=threading.Event();runner.signals=Signals();runner.signals.cfg=runner.cfg
+        runner.batch_lease=None;runner.session=None;runner.origin_reader=lambda *_:self.origin()
+        runner.progress=lambda *_,**__:None;runner.session_factory=Mock()
+        def camera(*_):
+            guard=TCPWorkspaceGuard(self.directory,robot_ip='TEST_YZ',radius_m=.1)
+            self.assertEqual(guard.pose,self.new_pose);self.assertFalse(guard.latched)
+            self.assertIn('guard_registration',load_json(runner.root/'result.json'))
+            raise RuntimeError('probe stops before device session')
+        runner.camera_check=camera
+        with patch('h_group.automatic_calibration.report_fault',return_value=True):result=runner.run()
+        self.assertIn('probe stops',result['reason']);runner.session_factory.assert_not_called()
+        self.assertFalse(runner.batch_lease.lease.owned)
+        old=self.path.read_bytes();save_json(self.alarm,dict(latched=True,reason='runtime alarm'))
+        with self.assertRaisesRegex(RobotError,'不可重复启动'):runner.run()
+        self.assertEqual(self.path.read_bytes(),old);self.assertTrue(load_json(self.alarm)['latched'])
+
+    def test_recovery_refreshes_home_on_busy_cancel_missing_lock_success_or_error(self):
+        from unittest.mock import Mock,patch
+        from h_group.ui import App
+        for branch in ('busy','missing','cancel_first','cancel_second','success','error'):
+            with self.subTest(branch=branch):
+                app=SimpleNamespace(busy=branch=='busy',status=Mock(),operator_home=Mock(),config_relative='unused.json',root=None,log=Mock())
+                snapshot={'data':{'run_directory':'test','reason':'test'}}
+                answers=[False] if branch=='cancel_first' else [True,False] if branch=='cancel_second' else [True,True]
+                with patch('h_group.ui.load_json',side_effect=[{'site_file':'unused'},{'robot':{'ip':'TEST_YZ'}}]), \
+                     patch('h_group.ui.inspect_lock',return_value=None if branch=='missing' else snapshot), \
+                     patch('h_group.ui.messagebox.askyesno',side_effect=answers), \
+                     patch('h_group.ui.recovery_status',return_value=(True,'verified')), \
+                     patch('h_group.ui.manual_unlock',side_effect=RuntimeError('failed') if branch=='error' else None,return_value={}), \
+                     patch('h_group.ui.report_fault'):
+                    App.recover_session(app)
+                app.operator_home.refresh.assert_called_once_with()
 
 if __name__=='__main__':unittest.main(verbosity=2)

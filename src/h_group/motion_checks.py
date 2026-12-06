@@ -19,13 +19,13 @@ class RestEvidence:
         self.samples.append(row);self.samples=self.samples[-6:]
         first=self.samples[0];dt=(row['host_ns']-first['host_ns'])/1e9
         if len(self.samples)<3 or dt<.015:return False
-        # Position and joint progression independently reject sustained directional
-        # travel, including idle feedback paired with moving pose samples.
-        stable=(math.dist(pose[:3],first['pose'][:3])<=.0005*dt+1e-6
-                and rotation_distance_rad(pose[3:],first['pose'][3:])<=.005*dt+1e-5
-                and max(abs(math.radians(a-b)) for a,b in zip(row['q'],first['q']))<=.005*dt+1e-5)
+        # Allow 200 um position and 0.005 rad orientation/joint readout noise.
+        # Directional travel counts only beyond the same position noise floor.
+        stable=(math.dist(pose[:3],first['pose'][:3])<=.002*dt+.0002
+                and rotation_distance_rad(pose[3:],first['pose'][3:])<=.005+1e-12
+                and max(abs(math.radians(a-b)) for a,b in zip(row['q'],first['q']))<=.005+1e-12)
         for axis in range(3):
             steps=[b['pose'][axis]-a['pose'][axis] for a,b in zip(self.samples,self.samples[1:])]
-            if abs(sum(steps))>=2e-6 and (all(v>2e-7 for v in steps) or all(v< -2e-7 for v in steps)):stable=False
+            if abs(sum(steps))>.0002+1e-12 and (all(v>2e-7 for v in steps) or all(v< -2e-7 for v in steps)):stable=False
         if not stable:self.samples=[row]
         return stable

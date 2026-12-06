@@ -45,6 +45,12 @@ class OperatorHome:
         ttk.Label(self.frame,textvariable=self.detail,font=('Microsoft YaHei UI',12),wraplength=350).pack(anchor='w',pady=18)
         ttk.Style(app.root).configure('Home.Primary.TButton',font=('Microsoft YaHei UI',17,'bold'),padding=(18,20))
         self.action=ttk.Button(self.frame,style='Home.Primary.TButton');self.action.pack(fill='x',pady=14)
+        batches=ttk.Frame(self.frame);batches.pack(fill='x')
+        ttk.Button(batches,text='批次 A（空载 44 趟）',command=lambda:self.switch_batch('A')).pack(side='left')
+        ttk.Button(batches,text='批次 B（带载摸底 7 趟）',command=lambda:self.switch_batch('B')).pack(side='left',padx=6)
+        ttk.Button(self.frame,text='导出数据汇总表',command=app.export_batch_tables).pack(fill='x',pady=6)
+        self.recalibrate_button=ttk.Button(self.frame,text='重新进行九点标定',command=app.restart_auto_calibration)
+        self.recalibrate_button.pack(fill='x',pady=(0,6))
         self.message_label = ttk.Label(self.frame,textvariable=self.message,font=('Microsoft YaHei UI',14),wraplength=350)
         self.message_label.pack(anchor='w',pady=20)
         self.progress=ttk.Progressbar(self.frame,mode='determinate',maximum=9);self.progress.pack(fill='x',pady=12)
@@ -321,6 +327,21 @@ class OperatorHome:
         self.clearance_confirmed=False
         if self.app.busy:self.pending_tool=True;self.app.on_stop();self.message.set('先结束本次授权，再核对已变化的工具/安装。')
         else:self.profiles.invalidate_physical();self.A_complete=False;self.batch='A';self.refresh()
+    def restart_calibration(self):
+        pointer=self.storage_root/'calibrations/selected.json'
+        if pointer.is_file():
+            pointer.replace(pointer.with_name('selected_before_recalibration_'+datetime.now().strftime('%Y%m%d_%H%M%S_%f')+'.json'))
+        self.app.field_calibration.set('');self.app.proof_paths=[]
+        self.app.proof_status.set('当前标定已失效，请重新进行九点标定。')
+        self.A_complete=False;self.B_complete=False;self.failure=None
+        self.message_label.configure(foreground='')
+        self.refresh()
+    def switch_batch(self,batch):
+        if self.app.busy or self.app.closing:return
+        self.batch=batch;self.A_complete=False;self.B_complete=False;self.awaiting_weight=False
+        self.failure=None;self.message_label.configure(foreground='')
+        self.message.set(f'已切换到批次 {batch}，请核对本次现场条件。')
+        self.refresh()
     def open_facts(self,batch,force_weight=False):
         if self.app.busy:return
         self.facts_dialog(batch,self.profiles.load(batch),{},force_weight)

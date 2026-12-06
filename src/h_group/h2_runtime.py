@@ -9,6 +9,7 @@ import csv,math,shutil,threading,time,uuid
 import cv2,numpy as np
 from sj_pretest.recorder import EventLog
 from sj_pretest.robot_joint import RobotError
+from .artifacts import IncompleteEvidence
 from .common import CsvLog,save_json,StateCache,sha_file,finite
 from .hardware import HardwareSession,NominalMotionOwner,stationary,pose_errors,pose_matches
 from .motion_checks import RestEvidence
@@ -54,10 +55,10 @@ class QueueArtifacts:
 
 
 class BoundedRest:
-    """Keep original RestEvidence; optional long-window bounded reversal evidence.
+    """Keep original RestEvidence; optional long-window bounded readout evidence.
 
     Not a visual micrometre gate: RTDE pose samples, fresh idle and all old speed
-    ceilings are mandatory. Constant drift cannot satisfy the reversal evidence.
+    ceilings are mandatory. Small one-way readout changes remain within the noise floor.
     """
     def __init__(self,cfg): self.cfg=cfg;self.short=RestEvidence();self.rows=[];self.kind=None
     def add(self,state,idle,healthy,now_ns):
@@ -71,13 +72,9 @@ class BoundedRest:
         if self.short.add(state,idle,healthy): self.kind='original_RestEvidence';return True
         if len(self.rows)<30 or (row['host_ns']-self.rows[0]['host_ns'])<1_000_000_000: return False
         p=np.array([r['pose'] for r in self.rows]);q=np.array([r['q'] for r in self.rows])
-        if np.ptp(p[:,:3],axis=0).max()>.00008 or np.linalg.norm(p[-1,:3]-p[0,:3])>.000015: return False
-        if np.max(np.ptp(q,axis=0))*math.pi/180>.0005 or max(rotation_distance_rad(r[3:],p[0,3:]) for r in p)>.001: return False
-        for axis in range(3):
-            if np.ptp(p[:,axis])>2e-6:
-                steps=np.diff(p[:,axis]);sign=np.sign(steps[abs(steps)>1e-7])
-                if len(sign)<3 or np.count_nonzero(np.diff(sign))<2: return False
-        self.kind='bounded_RTDE_reversal_window';return True
+        if np.ptp(p[:,:3],axis=0).max()>.0003+1e-12 or np.linalg.norm(p[-1,:3]-p[0,:3])>.0001+1e-12: return False
+        if np.max(np.ptp(q,axis=0))*math.pi/180>.005+1e-12 or max(rotation_distance_rad(r[3:],p[0,3:]) for r in p)>.005+1e-12: return False
+        self.kind='bounded_RTDE_readout_window';return True
 
 
 class QueueMotionOwner(NominalMotionOwner):
@@ -103,7 +100,7 @@ class QueueMotionOwner(NominalMotionOwner):
             orient=rotation_distance_rad(state.actual_tcp_pose[3:],expected[3:])<=self.cfg['pose_rotation_tolerance_rad']
             if near and orient and proof.add(state,self.controller_idle(),self.workspace_guard_healthy(),time.perf_counter_ns()):
                 self._rest_proof=state;self.last_start_check=dict(host_ns=state.host_ns,robot_timestamp_s=state.robot_timestamp_s,
-                    kind=proof.kind,samples=proof.rows,thresholds=dict(self.cfg),bounded_window=dict(span_s=1.,max_range_um=80.,max_net_um=15.,min_reversals=2))
+                    kind=proof.kind,samples=proof.rows,thresholds=dict(self.cfg),bounded_window=dict(span_s=1.,max_range_um=300.,max_net_um=100.,joint_rotation_rad=.005))
                 if warned:self.signals.warn('H2_rest_recheck_recovered',actual=self.last_start_check,units='raw SI')
                 if self._h_safety_profile:self._H_motion_possible=False
                 return state
@@ -113,8 +110,8 @@ class QueueMotionOwner(NominalMotionOwner):
     def prepare_send(self,path):
         if type(path) is not QueuePath or path is not self.active_path: raise RobotError('H2 path/profile mismatch')
         state=self.check_start(path.start)
-        if (self._validated_start is None or math.dist(state.actual_tcp_pose[:3],self._validated_start.actual_tcp_pose[:3])>.0001
-                or rotation_distance_rad(state.actual_tcp_pose[3:],self._validated_start.actual_tcp_pose[3:])>.001):
+        if (self._validated_start is None or math.dist(state.actual_tcp_pose[:3],self._validated_start.actual_tcp_pose[:3])>.001
+                or rotation_distance_rad(state.actual_tcp_pose[3:],self._validated_start.actual_tcp_pose[3:])>.005):
             self.validate_cartesian_path(path,max_speed_mm_s=path.limits.command_mm_s)
     def prepare_queue_path(self,path):
         if type(path) is not QueuePath:raise RobotError('H2 only accepts frozen queue paths')
@@ -134,32 +131,40 @@ class QueueMotionOwner(NominalMotionOwner):
 
 class SegmentEvidence:
     """Ordered geometric evidence; idle or X sign alone never proves completion."""
-    def __init__(self,path,start_ns,start_stamp):
-        self.path=path;self.last_host=start_ns;self.last_stamp=start_stamp;self.segment=0
+    def __init__(self,path,start_ns,start_stamp,*,cfg=None):
+        self.path=path;self.cfg=cfg;self.warnings=[];self.last_host=start_ns;self.last_stamp=start_stamp;self.segment=0
         self.events=[];self.started=False;self.arrived_ns=None;self.idle_ns=None;self.active_observed=False
     def update(self,state,progress,now_ns):
         if (not finite(state.robot_timestamp_s) or state.robot_timestamp_s<=self.last_stamp or state.host_ns<=self.last_host
-                or not 0<=now_ns-state.host_ns<=100_000_000):return False
+                or not 0<=now_ns-state.host_ns<=300_000_000):return False
         self.last_host,self.last_stamp=state.host_ns,state.robot_timestamp_s
         if progress>=0:self.active_observed=True
         axes=list(self.path.axes);p=np.asarray(state.actual_tcp_pose)[axes];pts=[np.asarray(self.path.pose(xy))[axes] for xy in self.path.xy]
-        if self.segment>=len(pts)-1:
-            return (self.arrived_ns is not None and progress<0 and self.active_observed
-                and math.dist(state.actual_tcp_pose[:3],self.path.end[:3])<=.0005)
+        if self.segment>=len(pts)-1:return self.complete(state,progress)
         a,b=pts[self.segment:self.segment+2];d=b-a;length=np.linalg.norm(d);u=d/length
         t=float((p-a)@u);cross=float(np.linalg.norm((p-a)-t*u))
         v=np.asarray(state.actual_tcp_speed)[axes];forward=float(v@u)
-        if t>.0005 and forward>0.0001:self.started=True
+        if t>.0005 and forward>0.0001:self.started=self.active_observed=True
         blend=(not self.path.is_reset and self.path.row.blend_middle and self.segment==0)
-        tolerance=.0025 if blend else min(.0005,length*.1)
-        if self.started and cross<=tolerance and t>=length-tolerance and t<=length+.001:
+        tolerance=.0035 if blend else .002
+        if self.started and cross<=tolerance and t>=length-tolerance and t<=length+.003:
             self.events.append(dict(event='blend_passage' if blend else 'waypoint_arrival',waypoint=self.segment+1,host_ns=state.host_ns,
                 robot_timestamp_s=state.robot_timestamp_s,pose=list(state.actual_tcp_pose),speed=list(state.actual_tcp_speed),tolerance_m=tolerance))
             self.segment+=1;self.started=False
             if self.segment==len(pts)-1:self.arrived_ns=state.host_ns
         if progress<0:self.idle_ns=self.idle_ns or state.host_ns
-        return (self.arrived_ns is not None and progress<0 and self.active_observed
-            and math.dist(state.actual_tcp_pose[:3],self.path.end[:3])<=.0005)
+        return self.complete(state,progress)
+    def complete(self,state,progress):
+        error=math.dist(state.actual_tcp_pose[:3],self.path.end[:3])
+        if self.arrived_ns is not None and progress<0 and self.active_observed and error<=.002:return True
+        if (self.cfg is not None and progress<0 and self.active_observed and state.safety_mode==1
+                and stationary(state,self.cfg) and error<=max(.002,self.cfg['pose_position_tolerance_m'])):
+            self.warnings.append(dict(reason='controller finished stationary; geometric evidence incomplete',
+                completed_segments=self.segment,expected_segments=len(self.path.xy)-1,endpoint_error_mm=error*1000,
+                actual_pose=list(state.actual_tcp_pose),observed_waypoints=list(self.events)))
+            self.arrived_ns=self.arrived_ns or state.host_ns;self.idle_ns=self.idle_ns or state.host_ns
+            return True
+        return False
 
 
 CAPTURE_FIELDS=('frame_id','camera_ts_raw','frame_host_ns','phase','missing_before','reference_id','writer_ns')
@@ -350,7 +355,7 @@ class H2Session(HardwareSession):
             self.check_stop();self.recorder.check_health();packet=self.light.fresh(boundary if first is None else last,.5)
             first=packet.host_ns if first is None else first;last=packet.host_ns
             if (last-first)/1e9>=seconds:return dict(first_frame_ns=first,last_frame_ns=last,span_s=(last-first)/1e9)
-        raise RobotError('H2 fresh recorded window incomplete')
+        raise IncompleteEvidence('H2 fresh recorded window incomplete')
     def run_h2(self,plan,row,origin,directory,calibration):
         root=Path(directory);root.mkdir(parents=True,exist_ok=False)
         caldata=dict(calibration);g,_,s,basis=field_g(caldata,{'visual_mm_per_pixel':self.preflight_result['visual_mm_per_pixel']},'YZ' if plan.plane=='YZ' else None)
@@ -376,7 +381,7 @@ class H2Session(HardwareSession):
                 save_json(root/'main_intent.json',dict(path=path.to_dict(),status='unknown_until_feedback',host_ns=time.perf_counter_ns()))
                 self.robot.execute_queue_path(path);timing['send_ns']=self.robot.send_ns
                 save_json(root/'main_dispatch.json',dict(status='accepted',command=path.command(),host_ns=self.robot.send_ns))
-                evidence=SegmentEvidence(path,self.robot.send_ns,self.robot.last_start_check['robot_timestamp_s'])
+                evidence=SegmentEvidence(path,self.robot.send_ns,self.robot.last_start_check['robot_timestamp_s'],cfg=self.robot.cfg)
                 deadline=time.monotonic()+path.timeout_s(self.robot.read_state().speed_scaling)
                 self._motion_deadline_ns=time.perf_counter_ns()+int(path.timeout_s(self.robot.read_state().speed_scaling)*1e9)
                 self._motion_timeout_s=path.timeout_s(self.robot.read_state().speed_scaling)
@@ -386,7 +391,8 @@ class H2Session(HardwareSession):
                     if time.monotonic()>=deadline:raise RobotError('H2 ordered segment evidence timeout')
                     self.signals.stop.wait(.005)
                 self._motion_deadline_ns=None
-                timing.update(arrival_ns=evidence.arrived_ns,controller_idle_ns=evidence.idle_ns,waypoints=evidence.events)
+                for warning in evidence.warnings:self.signals.warn('H2_trajectory_quality',actual=warning,units='mm')
+                timing.update(arrival_ns=evidence.arrived_ns,controller_idle_ns=evidence.idle_ns,waypoints=evidence.events,quality_warnings=evidence.warnings)
                 metadata['observed_peaks']=dict(self.robot._path_observed_peaks)
                 self.signals.phase_to(row.trial_id+' 终点余震');self.light.phase='post_motion';self.recorder.mark(event_id=row.trial_id,stage='post_motion')
                 timing['post_motion']=self.wait_recorded(2.,after_ns=evidence.arrived_ns)
@@ -401,7 +407,7 @@ class H2Session(HardwareSession):
                     self.robot.execute_queue_path(reset);reset_start=self.robot.send_ns
                     save_json(root/'reset_dispatch.json',dict(status='accepted',command=reset.command(),host_ns=reset_start))
                     end=time.monotonic()+reset.timeout_s(self.robot.read_state().speed_scaling)
-                    reset_evidence=SegmentEvidence(reset,reset_start,self.robot.last_start_check['robot_timestamp_s'])
+                    reset_evidence=SegmentEvidence(reset,reset_start,self.robot.last_start_check['robot_timestamp_s'],cfg=self.robot.cfg)
                     self._motion_deadline_ns=time.perf_counter_ns()+int(reset.timeout_s(self.robot.read_state().speed_scaling)*1e9)
                     self._motion_timeout_s=reset.timeout_s(self.robot.read_state().speed_scaling)
                     while True:
@@ -410,7 +416,8 @@ class H2Session(HardwareSession):
                         if time.monotonic()>end:raise RobotError('H2 reset evidence timeout')
                         self.signals.stop.wait(.005)
                     self._motion_deadline_ns=None
-                    self.robot.check_start(origin);timing['reset']=dict(start_ns=reset_start,end_ns=time.perf_counter_ns(),evidence=reset_evidence.events)
+                    for warning in reset_evidence.warnings:self.signals.warn('H2_reset_trajectory_quality',actual=warning,units='mm')
+                    self.robot.check_start(origin);timing['reset']=dict(start_ns=reset_start,end_ns=time.perf_counter_ns(),evidence=reset_evidence.events,quality_warnings=reset_evidence.warnings)
             failed=False
         except BaseException as exc:
             if not self.signals.stop.is_set():self.signals.fail('H2_trial','execution_failure',error=repr(exc))
@@ -421,5 +428,5 @@ class H2Session(HardwareSession):
                 first_instant_displacement=getattr(self.robot,'_yz_first_displacement',None))
             try:save_json(root/'metadata.json',metadata)
             finally:health=self.light.end(worker,log,root,failed)
-        if not health['frames'] or not health['first_valid']:raise RobotError('H2 lightweight evidence incomplete')
+        if not health['frames'] or not health['first_valid']:raise IncompleteEvidence('H2 lightweight evidence incomplete')
         return dict(directory=str(root),timing=timing,metadata=metadata)

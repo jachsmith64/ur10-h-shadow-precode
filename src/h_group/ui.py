@@ -1,9 +1,10 @@
 from __future__ import annotations
 from pathlib import Path
+from datetime import datetime
 from queue import Queue,Empty
-import gc,os,threading,time,tkinter as tk
+import gc,os,subprocess,sys,threading,time,tkinter as tk
 from tkinter import ttk,filedialog,messagebox
-from .common import ROOT,load_json,resolve,save_json,finite,sha_file
+from .common import ROOT,load_json,resolve,save_json,finite,sha_file,storage_path
 from .fault_diagnostics import exception_trace,report_fault
 from .configuration import Request,Calibration,read_config
 from .runner import Signals,run_trial
@@ -16,7 +17,7 @@ BANDS={'标准：整段0.1 m/s²':'standard','偏缓：整段0.05 m/s²':'gentle
 class App:
     """C-style background task + main-thread pump; worker is non-daemon."""
     def __init__(self,root,*,task_entry=run_trial,runtime_plane="XY",prewarm=False,home_factory=None):
-        self.operator_home=None
+        self.operator_home=None;self.export_worker=None
         self.runtime_plane=runtime_plane;self.config_relative="configs/h_yz_config.json" if runtime_plane=="YZ" else "configs/h_config.json"
         self.modes={k.replace("X往返","Y往返") if runtime_plane=="YZ" else k:v for k,v in MODES.items()}
         self.guard_registration=None;self.guard_cancel=threading.Event()
@@ -273,9 +274,11 @@ class App:
         finally:self.queue.put(('worker_returned',None))
     def refresh_field_status(self):
         try:
-            cal=Calibration(load_json(resolve(self.field_calibration.get())))
-            try:cal.require_field('YZ' if self.runtime_plane=='YZ' else None);text=f'现场标定：{cal.id} 已载入，开跑时核相机；{cal.model}，精度供参考，可继续'
-            except ValueError:text='现场标定：待标定，可静止采集'
+            if self.field_calibration.get():
+                cal=Calibration(load_json(resolve(self.field_calibration.get())))
+                try:cal.require_field('YZ' if self.runtime_plane=='YZ' else None);text=f'现场标定：{cal.id} 已载入，开跑时核相机；{cal.model}，精度供参考，可继续'
+                except ValueError:text='现场标定：待标定，可静止采集'
+            else:text='现场标定：待重新进行九点标定'
             self.field_status.set(text)
             cfg=load_json(ROOT/self.config_relative);site=load_json(resolve(cfg['site_file']))
             reason=blocked_reason(site['robot']['ip'])
@@ -294,6 +297,14 @@ class App:
         select_field_calibration_file(path,root=selected_root,plane='YZ' if self.runtime_plane=='YZ' else None)
         self.proof_status.set('现场标定已选用；首次或改标定后请另行验真并送审。')
         self.refresh_field_status()
+    def restart_auto_calibration(self):
+        if self.busy or self.closing or not self.operator_home:return
+        if not messagebox.askyesno('重新进行九点标定',
+            '确认后将失效当前标定，并重新进入自动九点标定向导。\n旧标定文件保留；另行点击“开始自动九点标定”后机械臂才会移动。\n是否继续？',parent=self.root):return
+        try:self.operator_home.restart_calibration()
+        except OSError as exc:
+            messagebox.showerror('重新标定未开始',str(exc),parent=self.root);return
+        self.notebook.select(0);self.refresh_field_status()
     def open_calibration_wizard(self,*,onboarding=False):
         if self.busy or self.closing:return
         if self.operator_home and self.operator_home.defer_camera_action(lambda:self.open_calibration_wizard(onboarding=onboarding)):return
@@ -466,8 +477,8 @@ class App:
         elif self.signals and not self.signals.stop.is_set():self.signals.manual_stop()
         self.status.set('已请求停止，正在保存；已取消余下计划，停稳以R4反馈为准')
     def recover_session(self):
-        if self.busy:self.status.set('当前试次尚未结束，不能解除会话锁');return
         try:
+            if self.busy:self.status.set('当前试次尚未结束，不能解除会话锁');return
             cfg=load_json(ROOT/self.config_relative);site=load_json(resolve(cfg['site_file']));ip=site['robot']['ip']
             snapshot=inspect_lock(ip)
             if snapshot is None:self.status.set('此柜没有待核查的 H 会话锁');return
@@ -483,6 +494,8 @@ class App:
         except Exception as exc:
             report_fault('session_recovery','会话锁未解除',str(exc) or type(exc).__name__,exc=exc)
             self.status.set('会话锁未解除：'+str(exc))
+        finally:
+            if self.operator_home:self.operator_home.refresh()
     def on_close(self):
         home=getattr(self,'operator_home',None)
         if home and (not self.busy or home._preview_handoff) and home.defer_camera_action(self._destroy_window):
@@ -569,6 +582,14 @@ class App:
                     if value.get('last_run'):self._show_row(value['last_run'])
                     else:self._targets([('本批目录',value['directory'])])
                     self.result_text.set('汇总写入失败，后续已停止派发；请发送已保存的单趟证据。'+value['error'])
+                elif name=='tables_exported':
+                    if self.closing:continue
+                    if value.get('error'):
+                        messagebox.showerror('数据汇总导出失败',value['error'],parent=self.root)
+                    else:
+                        messagebox.showinfo('数据汇总导出成功','总表已保存：\n'+value['path'],parent=self.root)
+                        try:locate_in_explorer(value['path'])
+                        except OSError as exc:messagebox.showwarning('总表已保存',f"无法打开资源管理器：{exc}\n{value['path']}",parent=self.root)
                 elif name=='fatal':self.status.set('任务异常，检查已建结果目录：'+str(value));self.log.insert('end',str(value)+'\n')
                 elif name=='worker_returned':
                     self._returned_pending=True
@@ -594,6 +615,28 @@ class App:
         reason=blocked_reason(site['robot']['ip'])
         if reason:self.status.set(reason+'；硬件试次已锁定，请完成旧会话收尾或现场处置。')
         return bool(reason)
+    def export_batch_tables(self):
+        if self.closing:return
+        if self.export_worker is not None and self.export_worker.is_alive():
+            self.status.set('数据汇总正在后台导出，请稍候。');return
+        storage_root=self.operator_home.storage_root if self.operator_home else ROOT
+        hardware=storage_root/'results/hardware'
+        batches=[p for p in hardware.glob('*') if (p/'batch_summary.json').is_file()]
+        latest=max(batches,key=lambda p:p.stat().st_mtime_ns,default=hardware)
+        selected=filedialog.askdirectory(title='选择批次目录（默认最新批次）',initialdir=str(latest),parent=self.root)
+        if not selected:return
+        batch=Path(selected)
+        output=storage_path(storage_root/'results/analysis'/(batch.name+'_tables_'+datetime.now().strftime('%Y%m%d_%H%M%S_%f')))
+        self.status.set('正在后台导出数据汇总表。')
+        def work():
+            try:
+                result=subprocess.run([sys.executable,'-B',str(ROOT/'tools/export_batch_tables.py'),str(batch),'-o',str(output)],
+                    cwd=ROOT,capture_output=True,text=True,encoding='utf-8',errors='replace',
+                    creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+                if result.returncode:raise RuntimeError(result.stderr.strip() or result.stdout.strip() or f'导出脚本退出码 {result.returncode}')
+                self.queue.put(('tables_exported',dict(path=str(output/'all_trials_metrics.csv'))))
+            except Exception as exc:self.queue.put(('tables_exported',dict(error=str(exc) or type(exc).__name__)))
+        self.export_worker=threading.Thread(target=work,name='H-offline-table-export',daemon=False);self.export_worker.start()
     def open_results(self):
         p=Path(self.result['directory']) if self.result else ROOT/'results'
         p.mkdir(parents=True,exist_ok=True);os.startfile(p)

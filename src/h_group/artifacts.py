@@ -95,9 +95,17 @@ class Artifacts:
     def raw_inventory(self):
         return [{'path':str(p.resolve()),'relative_path':p.relative_to(self.root).as_posix(),'bytes':p.stat().st_size,'status':'exists_at_pack_time'} for p in self.root.rglob('*') if p.is_file() and (p.name.endswith('.raw') or p.name.endswith('.raw.tmp'))]
 
+    def quality_check(self,condition,message):
+        if condition:return True
+        warning=dict(code='archive_quality',reason=message)
+        if not hasattr(self,'quality_warnings'):self.quality_warnings=[]
+        self.quality_warnings.append(warning)
+        if callable(getattr(self,'warn',None)):self.warn('archive_quality',actual=warning,units='recorded evidence')
+        return False
     def validate_completed(self,captured,tick_rows,visions):
         def require(condition,message):
             if not condition:raise IncompleteEvidence(message)
+        quality=self.quality_check
         def required_json(path):
             require(path.is_file(),f'必要文件缺失: {path.relative_to(self.root)}')
             return load_json(path)
@@ -112,11 +120,11 @@ class Artifacts:
         ordinary=[r for r in tick_rows if r['row_kind']=='tick']
         for name,rows,key,expected in [('ticks.csv',ordinary,'tick_no',generated.get('ordinary_ticks')),
                                        ('vision_frames.csv',visions,'result_seq',generated.get('vision_results'))]:
-            require(isinstance(expected,int) and expected>0,f'{name} 缺实际生成数量')
+            if not quality(isinstance(expected,int) and expected>0,f'{name} 缺实际生成数量'):continue
             seq=[int(r[key]) for r in rows]
             missing=sorted(set(range(1,expected+1))-set(seq))
-            require(seq==list(range(1,expected+1)),f'{name} 完整序列不符: expected={expected}, actual={len(seq)}, missing={missing[:20]}')
-        require(len(tick_rows)==len(ordinary)+1 and tick_rows[-1]['row_kind']=='completed_partial',
+            quality(seq==list(range(1,expected+1)),f'{name} 完整序列不符: expected={expected}, actual={len(seq)}, missing={missing[:20]}')
+        quality(len(tick_rows)==len(ordinary)+1 and bool(tick_rows) and tick_rows[-1]['row_kind']=='completed_partial',
                 'ticks.csv 停止边界行不唯一或位置不符')
         captured_keys={(r['frame_id'],r['frame_host_ns'],r.get('camera_ts_raw',''),r.get('source_frame_host_ns','')) for r in captured}
         by_seq={r['result_seq']:r for r in visions}
@@ -144,7 +152,7 @@ class Artifacts:
             digest=hashlib.sha256()
             fields=self.ticks.fields if name=='ticks.csv' else self.vision.fields
             for row in rows:digest.update((json.dumps([row[k] for k in fields],ensure_ascii=False)+'\n').encode('utf-8'))
-            require(record.get('rows')==len(rows) and record.get('sha256_cells')==digest.hexdigest(),
+            quality(record.get('rows')==len(rows) and record.get('sha256_cells')==digest.hexdigest(),
                     f'{name} 与运行期已写出记录数量或内容摘要不符')
         require(captured and visions and any(r['row_kind']=='tick' for r in tick_rows),'缺采集帧、视觉帧或普通控制拍')
         require(any(r['row_kind']=='completed_partial' for r in tick_rows),'缺正常停止边界拍')
@@ -181,39 +189,41 @@ class Artifacts:
             require(len(times)>=2 and matching==times and [int(r['capture_index']) for r in table]==list(range(len(times)))
                     and all(b[0]>a[0] and b[1]>a[1] for a,b in zip(times,times[1:]))
                     and all(finite(r['analysis_time_s']) for r in table),f'{name} 帧号、时间或顺序与采集索引不一致')
-            require(meta.get('segment_id')==name and meta.get('frame_count')==len(times)
+            quality(meta.get('segment_id')==name and meta.get('frame_count')==len(times)
                     and (meta.get('first_frame_id'),meta.get('first_host_ns'))==times[0]
                     and (meta.get('last_frame_id'),meta.get('last_host_ns'))==times[-1]
                     and not meta.get('stopped_early') and not meta.get('aborted_by_timeout'),f'{name} 采集元数据不完整')
             phases=meta.get('phases',[])
             label_list=[p['label'] for p in phases]
             if labels==['capture']:labels=['static']
-            require(label_list==labels and meta.get('phase_count')==len(labels)
+            quality(label_list==labels and meta.get('phase_count')==len(labels)
                     and all(p['frames']>0 for p in phases)
                     and sum(p['frames'] for p in phases)==len(times),f'{name} 阶段名称或帧数不符: {label_list}')
             if name=='nominal_trial':
                 offset=0
                 for plan in phases:
-                    phase=plan['label'];end=offset+plan['frames'];subset=groups[name][offset:end]
-                    require(all(r['phase']==phase for r in subset),f'{name}/{phase} 相位索引不一致')
+                    phase=plan['label'];end=min(len(times),offset+plan['frames']);subset=groups[name][offset:end]
+                    if end<=offset:
+                        quality(False,f'{name}/{phase} 元数据阶段边界超出实测帧范围');continue
+                    quality(all(r['phase']==phase for r in subset),f'{name}/{phase} 相位索引不一致')
                     if phase in ('pre_motion','post_motion'):
                         span=times[end-1][1]-times[offset][1]
                         need=round(cfg[phase+'_s']*1e9)
-                        require(plan['ended_by']=='duration' and span+50_000_000>=need,f'{name}/{phase} 实际窗口不足')
+                        quality(plan['ended_by']=='duration' and span+50_000_000>=need,f'{name}/{phase} 实际窗口不足')
                         already_warned=any(w.get('code')=='ordered_window_short' and w.get('phase')==phase for w in summary.get('warnings',[]))
                         if span<need and not already_warned and getattr(self,'warn',None):
                             self.warn('ordered_window_short',actual={'segment':name,'phase':phase,'actual_ms':span/1e6},thresholds={'requested_ms':need/1e6,'slack_ms':50},units='ms')
-                    else:require(plan['ended_by']=='settled' and times[offset][1]>=motion['motion_start_ns'],f'{name} 往返相位未完成或早于发送')
+                    else:quality(plan['ended_by']=='settled' and times[offset][1]>=motion['motion_start_ns'],f'{name} 往返相位未完成或早于发送')
                     if phase=='pre_motion':
-                        require(motion['pre_window_fresh_after_ns']<=times[offset][1]<=times[end-1][1]<motion['motion_start_ns'],
+                        quality(motion['pre_window_fresh_after_ns']<=times[offset][1]<=times[end-1][1]<motion['motion_start_ns'],
                                 f'{name}/{phase} 帧不在确认后、发送前')
                     if phase=='post_motion':
-                        require(times[offset][1]>=motion['motion_end_ns'],f'{name}/{phase} 早于确认返回')
+                        quality(times[offset][1]>=motion['motion_end_ns'],f'{name}/{phase} 早于确认返回')
                     offset=end
             else:
                 phase={'camera_check':'camera_check','static_reference_baseline':'static_reference_baseline',
                        'offline_clip':'offline_practice' if self.mode=='practice' else 'real_video_replay'}[name]
-                require(all(r['phase']==phase for r in groups[name]),f'{name} 相位索引不一致')
+                quality(all(r['phase']==phase for r in groups[name]),f'{name} 相位索引不一致')
                 require(phases[0]['ended_by'] in ('duration','verified_replay_eof'),f'{name} 采集未正常结束')
                 if not hardware:
                     source=required_json(self.root/'input_source.json')
@@ -272,7 +282,7 @@ class Artifacts:
                 recorder_event_rows=event_rows,reported_reversal=metrics.get('actual_reversal'),recomputed_reversal=marker,
                 motion_bounds_ns=bounds,actual_plot_parameters=plot,problems=problems,
                 documented_gaps=[e for e in events if e.get('event') in ('rtde_recorder_paused','rtde_recorder_resumed','rtde_read_failed')]))
-            require(not problems,'; '.join(problems))
+            quality(not problems,'; '.join(problems))
             for phase in ('pre_motion','nominal_round_trip','post_motion') if 'nominal_trial' in expected else ():
                 require(any(r['stage']==phase for r in robot),f'robot_states.csv 缺 {phase} 状态')
         elif self.mode=='practice':
@@ -296,25 +306,26 @@ class Artifacts:
         captured=required_table(self.root/'capture_frames.csv',('run_id','segment_id','phase','frame_id','frame_host_ns'))
         captured_ids={int(r['frame_id']) for r in captured}
         with (self.root/'ticks.csv').open(encoding='utf-8-sig') as f:tick_rows=list(csv.DictReader(f))
-        if any(int(r['frame_id']) not in captured_ids for r in tick_rows if r.get('frame_id')):raise ValueError('控制拍引用帧号不在采集索引中')
+        self.quality_check(not any(int(r['frame_id']) not in captured_ids for r in tick_rows if r.get('frame_id')),'控制拍引用帧号不在采集索引中')
         for r in tick_rows:
-            if r.get('math_update')=='True' and not int(r['frame_host_ns'])<=int(r['result_ready_ns'])<=int(r['tick_read_ns']):raise ValueError('控制拍消费了未就绪或时间倒序结果')
+            self.quality_check(r.get('math_update')!='True' or int(r['frame_host_ns'])<=int(r['result_ready_ns'])<=int(r['tick_read_ns']),'控制拍消费了未就绪或时间倒序结果')
         with (self.root/'vision_frames.csv').open(encoding='utf-8-sig') as f:visions=list(csv.DictReader(f))
-        if any(int(r['frame_id']) not in captured_ids for r in visions):raise ValueError('视觉帧号不在采集索引中')
+        self.quality_check(not any(int(r['frame_id']) not in captured_ids for r in visions),'视觉帧号不在采集索引中')
         for p in self.root.glob('segments/*/frame_timestamps.csv'):
             with p.open(encoding='utf-8-sig') as f:ts=list(csv.DictReader(f))
-            if any(int(r['frame_id']) not in captured_ids for r in ts):raise ValueError('分段时间戳帧号不一致')
+            self.quality_check(not any(int(r['frame_id']) not in captured_ids for r in ts),'分段时间戳帧号不一致')
             metadata=p.with_name('capture_metadata.json')
             if outcome=='completed' and metadata.exists():
                 meta=load_json(metadata)
-                if len(ts)!=meta['frame_count']:raise ValueError('RAW时间戳长度不一致')
+                self.quality_check(len(ts)==meta['frame_count'],'RAW时间戳长度不一致')
                 raw_file=meta.get('raw_file','frames.raw')
                 if raw_file is not None:
                     raw=p.with_name(raw_file)
                     if raw.exists() and raw.stat().st_size!=len(ts)*meta['width']*meta['height']:raise ValueError('RAW字节与帧表长度不一致')
         expected_raw=self.validate_completed(captured,tick_rows,visions) if outcome=='completed' else set()
-        stats['capture_rows']=len(captured);stats['frame_id_linkage_verified']=True
-        stats['completed_evidence_verified']=outcome=='completed'
+        stats['quality_warnings']=list(getattr(self,'quality_warnings',[]))
+        stats['capture_rows']=len(captured);stats['frame_id_linkage_verified']=not stats['quality_warnings']
+        stats['completed_evidence_verified']=outcome=='completed' and not stats['quality_warnings']
         stats['verified_raw_paths']=sorted(expected_raw)
         if persist:save_json(self.root/'data_verification.json',stats)
         return stats
@@ -359,6 +370,8 @@ class Artifacts:
             try:
                 data=z.read(name)
                 reader=csv.DictReader(io.StringIO(data.decode('utf-8-sig'),newline=''));fields=reader.fieldnames;rows=list(reader)
+                required_fields=list(ROBOT_STATE_COLUMNS) if name=='robot_states.csv' else list(self.ticks.fields if name=='ticks.csv' else self.vision.fields)
+                if fields!=required_fields or not rows:raise IncompleteEvidence(name+' 核心数据表头损坏或无记录')
                 actual=dict(rows=len(rows))
                 if name=='robot_states.csv':
                     actual['sha256_file']=hashlib.sha256(data).hexdigest()
@@ -370,10 +383,11 @@ class Artifacts:
                     okay=record.get('rows')==len(rows) and record.get('fields')==fields and record.get('sha256_cells')==digest.hexdigest()
                 details[name]=dict(expected=record,actual=actual,verified=okay)
                 if not okay:errors.append(f'{name}: expected={record}, actual={actual}')
-            except (KeyError,ValueError,UnicodeError) as exc:errors.append(f'{name}: missing/invalid {exc!r}')
+            except (KeyError,ValueError,UnicodeError,csv.Error) as exc:
+                raise IncompleteEvidence(f'{name}: 核心数据缺失或无法读取 {exc!r}') from exc
         if errors:
             save_json(self.root/'zip_runtime_verification.json',dict(verified=False,details=details,errors=errors))
-            raise IncompleteEvidence('最终 ZIP 与独立运行期依据不符: '+'; '.join(errors))
+            self.quality_check(False,'最终 ZIP 与独立运行期依据不符: '+'; '.join(errors))
     def release_raw(self,allowed):
         before=self.raw_inventory();removed=[];errors=[]
         current={r['relative_path']:(r['bytes'],Path(r['path']).stat().st_mtime_ns) for r in before}

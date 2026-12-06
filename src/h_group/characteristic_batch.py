@@ -14,9 +14,12 @@ from .h2_runtime import H2Session,QueueArtifacts,camera_geometry
 from .runner import Signals,run_trial
 from .batch import NominalAuthorization
 from .session_gate import BatchLeaseState
-from .guard_registration import stationary_samples
+from .guard_registration import stationary_samples,register_idle_origin
 from .fault_diagnostics import exception_trace, report_fault
-from .artifacts import cleanup_temporary_raw
+from .artifacts import cleanup_temporary_raw,IncompleteEvidence
+from sj_pretest.robot_joint import MotionAborted
+from sj_pretest.workspace_guard import WorkspaceAlarm
+from .control_gate import ControlPendingStop
 
 ORIGIN_POSITION_TOLERANCE_M = 0.001
 ORIGIN_ROTATION_TOLERANCE_RAD = 0.005
@@ -54,7 +57,13 @@ def review_zip(root,summary,extra_roots=()):
         for p in Path(folder).rglob('*'):
             if p.is_file() and p.suffix.lower() in ('.json','.jsonl','.csv','.md','.png'):
                 files.append((p,f'H1/{trial_id}/'+p.relative_to(folder).as_posix()))
-    if sum(p.stat().st_size for p,_ in files)>190*1024**2:raise RobotError('轻量汇总超预算；数据已保留，请人工检查')
+    total_bytes=sum(p.stat().st_size for p,_ in files)
+    if total_bytes>190*1024**2:
+        warning=dict(code='review_zip_budget_exceeded',count=1,total_bytes=total_bytes,budget_bytes=190*1024**2,
+            reason='轻量汇总超过190 MiB，已跳过生成ZIP；原始目录数据已保留')
+        summary.setdefault('warnings',[]).append(warning);summary['latest_warning']=warning['code']
+        summary['review_zip_skipped']=warning
+        return None
     index=[dict(file=name,bytes=p.stat().st_size,sha256=sha_file(p)) for p,name in files]
     save_json(root/'review_index.json',index)
     out=root/'发给AI_汇总包.zip';tmp=out.with_suffix('.zip.tmp')
@@ -241,6 +250,9 @@ class CharacteristicRunner:
                 try:state=read_batch_origin(self.context.ip,self.context.cfg['motion_evidence'],self.cancelled)
                 except BaseException:
                     self.batch_lease.lease.pending('batch_origin_receive_failed_requires_review',sticky=True);raise
+                registered=register_idle_origin(self.context.ip,self.context.cfg['motion_evidence'],state,self.cancelled,batch_lease=self.batch_lease)
+                self.guard_identity=registered['identity'];self.summary.update(guard_registration=registered,fixed_guard_identity=self.guard_identity)
+                save_json(self.root/'fixed_guard_identity.json',self.guard_identity)
                 self.origin=tuple(state.actual_tcp_pose);self.summary.update(origin=self.origin,origin_state=state.to_row(),origin_frozen_host_ns=state.host_ns)
                 self.summary['origin_receive_evidence']=getattr(state,'origin_receive_evidence',None)
                 self.summary['timing']['origin_sample_ns']=state.host_ns
@@ -343,9 +355,34 @@ class CharacteristicRunner:
             if check['status']!='green':raise RobotError('H1设备交接后视野依据无效')
         result=self.task_entry(request,signals=signals,confirm=confirm if bound_confirm else (lambda _:False),test_hooks={'hardware_ready':ready})
         if not row.static:auth.returned(0)
-        self.h1_roots.append((row.trial_id,result['directory']));self.active=None
-        if result['outcome']!='completed':raise RobotError('H1试次未干净完成：'+str(result))
+        self.h1_roots.append((row.trial_id,result['directory']))
+        if result['outcome']!='completed':
+            error=IncompleteEvidence('H1试次未完成：'+str(result));error.trial_result=result;raise error
+        self.active=None
         return result
+    def safety_failure(self,exc):
+        # Classify existing alarms/pending states; never clear an old stop or lock.
+        if self.cancelled.is_set() or isinstance(exc,(MotionAborted,WorkspaceAlarm,ConnectionError,ControlPendingStop)):return True
+        batch=self.batch_lease
+        if batch:
+            if not batch.lease.owned or batch.lease.data.get('status')=='unresolved':return True
+            if any(child.cleanup_report.get('pending') for child in batch.children):return True
+        active=self.active;causes=[]
+        if active:causes=[active.causes.first,*active.causes.others]
+        if batch:
+            for child in batch.children:causes.extend([child.signals.causes.first,*child.signals.causes.others])
+        result=getattr(exc,'trial_result',None)
+        if result:
+            if result.get('outcome')=='aborted':return True
+            try:summary=load_json(Path(result['directory'])/'stop_summary.json')
+            except (OSError,ValueError):summary={}
+            if summary.get('correction_sent') is True:return True
+            causes.extend([summary.get('first_trigger'),*summary.get('additional_reasons',[])])
+        for cause in causes:
+            module=(cause or {}).get('module','')
+            if module.startswith('C_') or module in ('operator','controlled_stop','RTDE_or_workspace'):return True
+        if self.session and self.session.robot.abort_reason():return True
+        return isinstance(exc,RobotError)
     def run(self, *, allow_preflight_retry=True):
         with self.lock:
             if (not self.approved or self.summary['state'] not in ('ready','preflight_wait')
@@ -375,37 +412,51 @@ class CharacteristicRunner:
                 if self.cancelled.is_set():raise InterruptedError('已停止')
                 current=record;record.update(status='running',started_ns=time.perf_counter_ns());self.save()
                 self.notify('phase',f'{row.trial_id} {row.name} 重复 {row.repeat}')
-                if row.family=='H1':
-                    result=self.h1_trial(row)
-                    record.update(directory=result['directory'],warnings=result.get('warnings',[]),sent_main=not row.static)
-                    if self.plan.plane=='YZ':
-                        metrics=load_json(Path(result['directory'])/'metrics.json')
-                        record['H1_Y_motion_Z_error']=dict(motion_axis='Y',error_axis='fixed base +Z',
-                            actual_reversal=metrics.get('actual_reversal'),Z_peak_window=metrics.get('reversal_window_z'),
-                            full_window_Z_RMS_um=metrics.get('full_window_error_rms_um'),
-                            full_window_Z_peak_abs_um=metrics.get('full_window_error_peak_abs_um'),
-                            correction_sent=False,source='metrics.json; archived CSV independently recomputed')
-                else:
-                    if self.session is None:
-                        self.open_session()
+                try:
+                    if row.family=='H1':
+                        result=self.h1_trial(row)
+                        record.update(directory=result['directory'],warnings=result.get('warnings',[]),sent_main=not row.static)
+                        if self.plan.plane=='YZ':
+                            metrics=load_json(Path(result['directory'])/'metrics.json')
+                            record['H1_Y_motion_Z_error']=dict(motion_axis='Y',error_axis='fixed base +Z',
+                                actual_reversal=metrics.get('actual_reversal'),Z_peak_window=metrics.get('reversal_window_z'),
+                                full_window_Z_RMS_um=metrics.get('full_window_error_rms_um'),
+                                full_window_Z_peak_abs_um=metrics.get('full_window_error_peak_abs_um'),
+                                correction_sent=False,source='metrics.json; archived CSV independently recomputed')
+                    else:
+                        if self.session is None:
+                            self.open_session()
+                            result = self.precheck()
+                            if result['status'] != 'green':
+                                raise RobotError('设备交接后全批视野预检未通过：' + preflight_failure(result))
+                        self.session.robot.check_start(self.origin)
+                        # Revalidate current image at every trial after motion/settling.
                         result = self.precheck()
                         if result['status'] != 'green':
-                            raise RobotError('设备交接后全批视野预检未通过：' + preflight_failure(result))
-                    self.session.robot.check_start(self.origin)
-                    # Revalidate current image at every trial after motion/settling.
-                    result = self.precheck()
-                    if result['status'] != 'green':
-                        raise RobotError('当前视野不再适用于冻结队列：' + preflight_failure(result))
-                    directory=self.root/'trials'/row.trial_id;directory.parent.mkdir(exist_ok=True)
-                    record['directory']=str(directory);self.save()
-                    prior_warnings={(r['code'],r['phase']):r['count'] for r in self.active.warning_rows()}
-                    result=self.session.run_h2(self.plan,row,self.origin,directory,self.context.calibration)
-                    warnings=[]
-                    for warning in self.active.warning_rows():
-                        added=warning['count']-prior_warnings.get((warning['code'],warning['phase']),0)
-                        if added>0:warnings.append(dict(warning,count=added))
-                    record.update(sent_main=not row.static,sent_reset=row.reset,warnings=warnings)
-                record.update(status='completed',ended_ns=time.perf_counter_ns())
+                            raise RobotError('当前视野不再适用于冻结队列：' + preflight_failure(result))
+                        directory=self.root/'trials'/row.trial_id;directory.parent.mkdir(exist_ok=True)
+                        record['directory']=str(directory);self.save()
+                        prior_warnings={(r['code'],r['phase']):r['count'] for r in self.active.warning_rows()}
+                        result=self.session.run_h2(self.plan,row,self.origin,directory,self.context.calibration)
+                        warnings=[]
+                        for warning in self.active.warning_rows():
+                            added=warning['count']-prior_warnings.get((warning['code'],warning['phase']),0)
+                            if added>0:warnings.append(dict(warning,count=added))
+                        record.update(sent_main=not row.static,sent_reset=row.reset,warnings=warnings)
+                    record.update(status='completed',ended_ns=time.perf_counter_ns())
+                except Exception as exc:
+                    if self.safety_failure(exc):raise
+                    trial_result=getattr(exc,'trial_result',{})
+                    if trial_result:record.update(directory=trial_result.get('directory'),warnings=trial_result.get('warnings',[]))
+                    # Finish the original stop/connection cleanup before another owner opens.
+                    if self.session:self.close_session()
+                    if self.safety_failure(exc):raise
+                    self.active=None
+                    record.update(status='failed',ended_ns=time.perf_counter_ns(),exception=repr(exc),
+                        non_safety_failure=True,continued_after_cleanup=True)
+                    record.setdefault('warnings',[]).append(dict(code='non_safety_trial_failure',reason=str(exc)))
+                    self.summary.setdefault('non_safety_failures',[]).append(dict(trial_id=row.trial_id,reason=repr(exc)))
+                    self.notify('phase',row.trial_id+' 软件/数据瑕疵已记录；停止清理完成，继续下一趟')
                 record['elapsed_s']=(record['ended_ns']-record['started_ns'])/1e9;self.save()
                 self.notify('phase',row.trial_id+' 趟间静置 2.5 s')
                 if self.cancelled.wait(2.5):raise InterruptedError('趟间停止')
@@ -417,6 +468,7 @@ class CharacteristicRunner:
                         self.summary.update(state='group_wait',waiting_group=upcoming);self.save()
                         self.notify('group_wait',dict(group_display(self.plan,self.groups[upcoming]),token=token))
             self.close_session();self.summary['state']='completed'
+            self.summary['completed_with_non_safety_failures']=bool(self.summary.get('non_safety_failures'))
         except BaseException as exc:
             failure_trace=exception_trace(exc)
             self.summary.update(state='aborted' if self.cancelled.is_set() else 'failed',reason=repr(exc))
@@ -444,20 +496,24 @@ class CharacteristicRunner:
                 for record in self.summary['trials']:
                     folder=record.get('directory')
                     if folder and Path(folder).is_relative_to(self.root/'trials'):
-                        for source in self.session_roots:split_csv(source/'robot_states.csv',folder,record['trial_id'])
-                        if self.plan.plane=='YZ' and (Path(folder)/'metadata.json').is_file():
-                            from .yz_analysis import derive_normals
-                            derive_normals(folder)
-                            trial_root=Path(folder)
-                            if any(trial_root.rglob('frames.raw*')):
-                                health_path=trial_root/'capture_health.json'
-                                required=('vision_frames.csv','camera_frames.csv','recognition_index.csv','robot_states.csv')
-                                complete=health_path.is_file() and all((trial_root/name).is_file() for name in required)
-                                if complete:
-                                    health=load_json(health_path)
-                                    complete=not health.get('index_writer_error') and (
-                                        not health['acquired_frames'] or any(trial_root.glob('*.png')))
-                                cleanup_temporary_raw(trial_root,evidence_saved=complete)
+                        try:
+                            for source in self.session_roots:split_csv(source/'robot_states.csv',folder,record['trial_id'])
+                            if self.plan.plane=='YZ' and (Path(folder)/'metadata.json').is_file():
+                                from .yz_analysis import derive_normals
+                                derive_normals(folder)
+                                trial_root=Path(folder)
+                                if any(trial_root.rglob('frames.raw*')):
+                                    health_path=trial_root/'capture_health.json'
+                                    required=('vision_frames.csv','camera_frames.csv','recognition_index.csv','robot_states.csv')
+                                    complete=health_path.is_file() and all((trial_root/name).is_file() for name in required)
+                                    if complete:
+                                        health=load_json(health_path)
+                                        complete=not health.get('index_writer_error') and (
+                                            not health['acquired_frames'] or any(trial_root.glob('*.png')))
+                                    cleanup_temporary_raw(trial_root,evidence_saved=complete)
+                        except Exception as exc:
+                            record.update(status='failed',postprocess_error=repr(exc))
+                            record.setdefault('warnings',[]).append(dict(code='postprocess_failed',reason=str(exc)))
                         record['sent_main']=(Path(folder)/'main_dispatch.json').exists()
                         record['sent_reset']=(Path(folder)/'reset_dispatch.json').exists()
                         record['main_dispatch_unknown']=(Path(folder)/'main_intent.json').exists() and not record['sent_main']
@@ -465,7 +521,7 @@ class CharacteristicRunner:
                 self.save()
                 try:
                     archive_begin=time.perf_counter_ns();archive=review_zip(self.root,self.summary,self.h1_roots)
-                    self.summary['review_zip']=str(archive)
+                    self.summary['review_zip']=str(archive) if archive is not None else None
                     timing=self.summary['timing'];timing['primary_packaging_and_CRC_s']=(time.perf_counter_ns()-archive_begin)/1e9
                     timing['finished_at']=datetime.now(timezone(timedelta(hours=8))).isoformat()
                     timing['occupied_including_packaging_s']=(time.perf_counter_ns()-begun)/1e9
@@ -481,12 +537,13 @@ class CharacteristicRunner:
                             B_probe_acceleration=self.plan.probe_acceleration,
                             note='B运动档固定30/1.00；对照A相同工况、同有效尺寸，实际命令另列')
                     receipt=self.root/'timing_receipt.json';save_json(receipt,dict(timing=timing,counts=self.summary['counts'],state=self.summary['state'],note='primary packaging timing includes initial CRC; final ZIP append/CRC and summary I/O are included in the external batch_summary final wall time'))
-                    index=load_json(self.root/'review_index.json');index.append(dict(file=receipt.name,bytes=receipt.stat().st_size,sha256=sha_file(receipt)))
-                    save_json(self.root/'review_index_final.json',index)
-                    with zipfile.ZipFile(archive,'a',compression=zipfile.ZIP_DEFLATED) as z:
-                        z.write(receipt,receipt.name);z.write(self.root/'review_index_final.json','review_index_final.json')
-                    with zipfile.ZipFile(archive) as z:
-                        if z.testzip() is not None:raise RobotError('最终汇总CRC失败')
+                    if archive is not None:
+                        index=load_json(self.root/'review_index.json');index.append(dict(file=receipt.name,bytes=receipt.stat().st_size,sha256=sha_file(receipt)))
+                        save_json(self.root/'review_index_final.json',index)
+                        with zipfile.ZipFile(archive,'a',compression=zipfile.ZIP_DEFLATED) as z:
+                            z.write(receipt,receipt.name);z.write(self.root/'review_index_final.json','review_index_final.json')
+                        with zipfile.ZipFile(archive) as z:
+                            if z.testzip() is not None:raise RobotError('最终汇总CRC失败')
                     timing['occupied_including_packaging_s']=(time.perf_counter_ns()-begun)/1e9
                     timing['wall_since_creation_s']=(time.perf_counter_ns()-timing['created_ns'])/1e9
                     self.save()

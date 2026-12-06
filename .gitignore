@@ -26,3 +26,10 @@ configs/guard_updates/
 configs/field_profiles/
 *.png
 .python312/
+
+# Local cabinet registration/alarm are runtime measurements, not config templates.
+/configs/tcp_guard_reference.json
+/configs/tcp_guard_alarm.json
+# Partial recordings and archives are runtime output too.
+*.raw.*
+*.zip.*

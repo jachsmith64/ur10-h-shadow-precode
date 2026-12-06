@@ -21,17 +21,24 @@ class ProfileTests(unittest.TestCase):
             self.assertEqual(profiles.missing(profiles.load('B'),'B'),[])
             self.assertIn('allowed_command_mm_s',profiles.missing(profiles.load('B'),'B',speed=60))
             save_json(OUT/'profile_reuse_and_invalidation.json',dict(synthetic=True,normal_reuse_missing=[],unknown_lens_does_not_block=True,placement_invalidates_clearance=True,tool_change_invalidates_old_TCP_mass_CoG=True,known_weight_reused=True))
-    def test_12_running_control_script_allowed_only_for_origin_not_guard_registration(self):
+    def test_12_stationary_standby_allowed_for_guard_registration_and_origin(self):
         with Fixture(OUT/('running_script_'+uuid.uuid4().hex[:8])) as f:
-            class Running(Receiver):
-                def getRuntimeState(self):return 2
+            class Standby(Receiver):
+                def getRuntimeState(self):return runtime
                 def getRobotStatus(self):return 3
-            stop=threading.Event();cfg=f.context.cfg['motion_evidence']
-            with self.assertRaises(ValueError):stationary_samples('TEST_YZ',cfg,stop,receiver_factory=lambda _:Running(O))
-            diagnostics=[];states=stationary_samples('TEST_YZ',cfg,stop,receiver_factory=lambda _:Running(O),require_program_stopped=False,diagnostic=diagnostics.append)
-            self.assertGreaterEqual(len(states),6);self.assertFalse(diagnostics[-1]['require_program_stopped'])
-            self.assertIn('independently prove idle',diagnostics[-1]['purpose']);self.assertTrue(diagnostics[-1]['receive_closed'])
-            save_json(OUT/'running_script_stationary_origin.json',dict(synthetic=True,guard_registration_rejected=True,origin_receive_only_passed=True,evidence=diagnostics[-1]))
+            stop=threading.Event();cfg=f.context.cfg['motion_evidence'];diagnostics=[]
+            for runtime in (0,1,2,4):
+                for require_stopped in (True,False):
+                    with self.subTest(runtime=runtime,require_program_stopped=require_stopped):
+                        states=stationary_samples('TEST_YZ',cfg,stop,receiver_factory=lambda _:Standby(O),
+                            require_program_stopped=require_stopped,diagnostic=diagnostics.append)
+                        self.assertGreaterEqual(len(states),6)
+                        self.assertEqual({state.runtime_state for state in states},{runtime})
+                        self.assertEqual(diagnostics[-1]['require_program_stopped'],require_stopped)
+                        self.assertTrue(diagnostics[-1]['receive_closed'])
+            self.assertIn('independently prove idle',diagnostics[-1]['purpose'])
+            save_json(OUT/'running_script_stationary_origin.json',dict(synthetic=True,guard_registration_rejected=False,
+                accepted_runtime_states=[0,1,2,4],origin_receive_only_passed=True,evidence=diagnostics[-1]))
 
 class YZFinishingProfileTests(unittest.TestCase):
     def registration(self,batch='A'):

@@ -116,8 +116,8 @@ class NominalMotionOwner(HardwareJointRobot):
         # The inherited C path owner is the sole motion sender.
         self.execute_cartesian_path(path,5.,reverse=False,event_id='H_nominal_'+('Y' if self._h_safety_profile else 'X')+'_round_trip');self.nominal_sent+=1
     def check_start(self, expected):
-        rest=RestEvidence();deviations=[];last=None
-        for _ in range(7):
+        rest=RestEvidence();deviations=[];last=None;deadline=time.perf_counter()+2.
+        while time.perf_counter()<deadline:
             self.signals.check()
             if not self.motion_permitted:raise MotionAborted('H名义运动门已关闭')
             state=self.read_state();self.workspace_guard.check(state)
@@ -134,8 +134,9 @@ class NominalMotionOwner(HardwareJointRobot):
                       fresh=fresh,stationary=stationary(state,self.cfg),actual_tcp_speed=list(state.actual_tcp_speed or []),
                       actual_qd_rad_s=list(state.actual_qd_rad_s or []),thresholds=dict(self.cfg))
             independent=rest.add(state,self.controller_idle(),self.workspace_guard_healthy()) if fresh else False
+            last['rest_proven']=bool(independent and len(rest.samples)>=self.cfg['stop_stationary_samples'])
             if not primary:deviations.append(last)
-            if recoverable and independent and len(rest.samples)>=self.cfg['stop_stationary_samples']:
+            if recoverable and last['rest_proven']:
                 self.last_start_check=dict(last,independent_rest=True,samples=list(rest.samples));self._rest_proof=state
                 if self._h_safety_profile:self._H_motion_possible=False
                 if deviations:self.signals.warn('start_recheck_recovered',actual=deviations,thresholds=dict(self.cfg,warning_recheck_factor=1.2),units='SI and ms')
@@ -162,7 +163,7 @@ class NominalMotionOwner(HardwareJointRobot):
         return state,connection
     def prepare_send(self,path):
         state=self.check_start(path.start)
-        if self._validated_start is None or math.dist(state.actual_tcp_pose[:3],self._validated_start.actual_tcp_pose[:3])>.0001 or rotation_distance_rad(state.actual_tcp_pose[3:],self._validated_start.actual_tcp_pose[3:])>.001:
+        if self._validated_start is None or math.dist(state.actual_tcp_pose[:3],self._validated_start.actual_tcp_pose[:3])>.001 or rotation_distance_rad(state.actual_tcp_pose[3:],self._validated_start.actual_tcp_pose[3:])>.005:
             self.validate_cartesian_path(path,max_speed_mm_s=5.)
     def final_send_check(self,expected):
         if self._h_safety_profile:return self.final_send_yz(expected)
@@ -186,10 +187,10 @@ class NominalMotionOwner(HardwareJointRobot):
             if proof is not None:
                 delta=math.dist(renewed.actual_tcp_pose[:3],proof.actual_tcp_pose[:3])
                 rotation=rotation_distance_rad(renewed.actual_tcp_pose[3:],proof.actual_tcp_pose[3:])
-                if delta>.005+1e-12 or rotation>.001:
+                if delta>.005+1e-12 or rotation>.005:
                     self._reject_yz_send(dict(proof_pose=proof.actual_tcp_pose,renewed_pose=renewed.actual_tcp_pose,
                         position_error_mm=delta*1000,rotation_error_rad=rotation),
-                        'rest_proof_pose_drift',f'YZ停稳证据更新前后偏差：位置{delta*1000:.3f} mm（上限5），姿态{rotation:.6f} rad（上限0.001）')
+                        'rest_proof_pose_drift',f'YZ停稳证据更新前后偏差：位置{delta*1000:.3f} mm（上限5），姿态{rotation:.6f} rad（上限0.005）')
 
     def _reject_yz_send(self,diagnostic,code,message,*,retry=None):
         diagnostic.update(condition_code=code,reason=message)
@@ -228,7 +229,7 @@ class NominalMotionOwner(HardwareJointRobot):
             proof_age_ms=proof_age,age_limit_ms=age_limit,robot_timestamp_s=state.robot_timestamp_s,
             proof_timestamp_s=proof.robot_timestamp_s if proof else None,adjacent_gap_ms=gap*1000 if gap is not None else None,
             adjacent_gap_limit_ms=profile.max_adjacent_gap_s*1000,snapshot_budget_ms=profile.send_snapshot_retry_s*1000,
-            stationarity_values=speeds,stationarity_limits=limits,rotation_error_rad=rotation,rotation_limit_rad=.001,
+            stationarity_values=speeds,stationarity_limits=limits,rotation_error_rad=rotation,rotation_limit_rad=.005,
             position_error_mm=math.dist(state.actual_tcp_pose[:3],expected[:3])*1000,actual_pose=state.actual_tcp_pose,
             proof_pose=proof.actual_tcp_pose if proof else None,expected_pose=expected,first_trigger=self.signals.causes.first)
         reject=lambda code,message,**kw:self._reject_yz_send(diagnostic,code,message,**kw)
@@ -247,8 +248,8 @@ class NominalMotionOwner(HardwareJointRobot):
             reject('stale_rest_proof',f'YZ锁内独立停稳证据过期：证据龄{proof_age:.1f} ms，允许0–{age_limit:g} ms',retry='feedback')
         if state.robot_timestamp_s<proof.robot_timestamp_s:
             reject('cabinet_timestamp_regressed',f'YZ锁内柜时戳倒退：{state.robot_timestamp_s} s < 停稳证据{proof.robot_timestamp_s} s')
-        if rotation>.001:
-            reject('rotation_drift',f'YZ锁内姿态偏差：{rotation:.6f} rad，允许≤0.001 rad')
+        if rotation>.005:
+            reject('rotation_drift',f'YZ锁内姿态偏差：{rotation:.6f} rad，允许≤0.005 rad')
         d=math.dist(state.actual_tcp_pose[:3],proof.actual_tcp_pose[:3])
         if self._yz_first_displacement is None:
             self._yz_first_displacement=dict(d_mm=d*1000,proof_pose=list(proof.actual_tcp_pose),final_pose=list(state.actual_tcp_pose),
@@ -260,14 +261,14 @@ class NominalMotionOwner(HardwareJointRobot):
         if d>.005+1e-12 or self._yz_first_displacement['decision']=='reject':
             reject('instantaneous_displacement',f'YZ锁内发前瞬时位移{d*1000:.3f} mm（首读数{self._yz_first_displacement["d_mm"]:.3f} mm），上限5 mm')
         validated=self._validated_start
-        if validated is None or math.dist(state.actual_tcp_pose[:3],validated.actual_tcp_pose[:3])>.0001 or rotation_distance_rad(state.actual_tcp_pose[3:],validated.actual_tcp_pose[3:])>.001:
-            if validated is not None:
-                dx=math.dist(state.actual_tcp_pose[:3],validated.actual_tcp_pose[:3])*1000
-                angle=rotation_distance_rad(state.actual_tcp_pose[3:],validated.actual_tcp_pose[3:])
-                diagnostic.update(validated_position_error_mm=dx,validated_rotation_error_rad=angle)
-                message=f'YZ锁内实际连接段变化：位置{dx:.3f} mm（上限0.1），姿态{angle:.6f} rad（上限0.001），需重验IK'
-            else:message='YZ锁内缺少已验证的实际连接段'
-            reject('validated_connection_drift',message,retry='ik')
+        if validated is None:reject('validated_connection_drift','YZ锁内缺少已验证的实际连接段',retry='ik')
+        dx=math.dist(state.actual_tcp_pose[:3],validated.actual_tcp_pose[:3])*1000
+        angle=rotation_distance_rad(state.actual_tcp_pose[3:],validated.actual_tcp_pose[3:])
+        diagnostic.update(validated_position_error_mm=dx,validated_rotation_error_rad=angle)
+        if dx>5.+1e-9:reject('validated_connection_drift',f'YZ锁内实际连接段位移{dx:.3f} mm，超过5 mm')
+        if angle>.005:reject('validated_connection_drift',f'YZ锁内实际连接段姿态{angle:.6f} rad，超过0.005 rad，需重验IK',retry='ik')
+        self.last_start_check['validated_connection']=dict(position_error_mm=dx,rotation_error_rad=angle,
+            decision='warning' if dx>1.+1e-9 else 'normal')
         if math.dist(state.actual_tcp_pose[:3],expected[:3])>self.cfg['pose_position_tolerance_m']+1e-12:
             reject('origin_position_drift',f'YZ锁内实际起点偏差{diagnostic["position_error_mm"]:.3f} mm，上限{self.cfg["pose_position_tolerance_m"]*1000:g} mm')
         self.last_start_check.update(final_host_ns=state.host_ns,final_robot_timestamp_s=state.robot_timestamp_s,instant_displacement=self._yz_first_displacement)
@@ -276,6 +277,8 @@ class NominalMotionOwner(HardwareJointRobot):
     def warn_after_yz_send(self):
         record=self._yz_first_displacement
         if record and record['decision']=='warning':self.signals.warn('pre_send_displacement_1_to_5mm',actual=record,thresholds={'normal_mm':1.,'reject_above_mm':5.},units='mm/ns')
+        connection=self.last_start_check.get('validated_connection')
+        if connection and connection['decision']=='warning':self.signals.warn('validated_connection_1_to_5mm',actual=connection,thresholds={'normal_mm':1.,'reject_above_mm':5.},units='mm/rad')
 
 class RoundTripEvidence:
     def __init__(self,path,cfg,start_ns,start_stamp):

@@ -14,6 +14,7 @@ from .queue_plan import Limits
 from .runner import Signals
 from .characteristic_batch import read_batch_origin,CharacteristicRunner
 from .session_gate import BatchLeaseState
+from .guard_registration import register_idle_origin
 from .calibration_capture import camera_source,collect_packets,ordered_corner_observation
 from .plane_calibration import grid_points,analyze_points,save_calibration,MARKER,COORDINATES
 
@@ -181,7 +182,7 @@ class AutomaticCalibration:
                 if idle is not True or not stationary(state, owner.cfg):
                     discarded['not_stationary'] += 1
                     continue
-                if math.dist(state.actual_tcp_pose[:3],target[:3])>.0005 or rotation_distance_rad(state.actual_tcp_pose[3:],target[3:])>.001:raise RobotError('本点未到位或停稳时坐标变化')
+                if math.dist(state.actual_tcp_pose[:3],target[:3])>.0005 or rotation_distance_rad(state.actual_tcp_pose[3:],target[3:])>.01:raise RobotError('本点未到位或停稳时坐标变化')
                 aligned[packet.frame_id]=state;yield packet
         chosen=None;image=None;attempts=[]
         for _ in range(3):
@@ -236,12 +237,15 @@ class AutomaticCalibration:
         self.data['motion_records'].append(dict(path.to_dict(),send_ns=start_ns,arrived_host_ns=state.host_ns,actual_end_pose=list(state.actual_tcp_pose),robot_timestamp_s=state.robot_timestamp_s,observed_stationary=True))
         self.persist();self.progress('已经停稳',segment=path.index+1)
     def run(self):
+        if self.batch_lease is not None:raise RobotError('标定会话不可重复启动，请新建任务')
         candidate=None;failure_trace=None
         self.failure_reported=False
         try:
             self.batch_lease=BatchLeaseState(self.site['robot']['ip'],self.root);self.signals.batch_lease=self.batch_lease
             origin_state=self.origin_reader(self.site['robot']['ip'],self.cfg['motion_evidence'],self.cancelled);self.origin=tuple(origin_state.actual_tcp_pose)
-            self.result.update(origin_pose=list(self.origin),origin_host_ns=origin_state.host_ns,origin_robot_timestamp_s=origin_state.robot_timestamp_s)
+            registered=register_idle_origin(self.site['robot']['ip'],self.cfg['motion_evidence'],origin_state,self.cancelled,batch_lease=self.batch_lease)
+            self.result.update(origin_pose=list(self.origin),origin_host_ns=origin_state.host_ns,origin_robot_timestamp_s=origin_state.robot_timestamp_s,guard_registration=registered)
+            self.persist()
             self.progress('正在核对相机和当前棋盘');pre=self.camera_check(self.site,self.cancelled)
             for key,index in [('OffsetX',0),('OffsetY',1)]:
                 value=pre['geometry']['values'].get(key)
@@ -251,6 +255,10 @@ class AutomaticCalibration:
             art=QueueArtifacts(self.root/'hardware');self.signals.art=art
             self.session=self.session_factory(self.site,art,self.signals,StateCache(),lambda *_:None);self.session.open();self.session.check_stop()
             owner=self.session.robot
+            if (tuple(owner.workspace_guard.pose)!=self.origin
+                    or owner.workspace_guard.reference.get('registration_id')!=registered['identity']['registration_id']
+                    or sha_file(owner.workspace_guard.reference_path)!=registered['identity']['sha256']):
+                raise RobotError('标定启动前固定护栏登记已变化')
             if self.session.camera_serial!='DA8770877':raise RobotError('会话实际相机与自动标定绑定不符')
             checker=SimpleNamespace(registration=self.registration,summary={});CharacteristicRunner.check_tool(checker,owner.cartesian_settings_snapshot())
             for key,need in [('allowed_command_mm_s',5.),('allowed_acceleration_m_s2',.1)]:

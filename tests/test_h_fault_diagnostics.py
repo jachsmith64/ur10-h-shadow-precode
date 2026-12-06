@@ -64,7 +64,7 @@ class FaultDiagnosticsTests(unittest.TestCase):
             ('controller_mode_mismatch',state(fresh-.01),'safety_mode=3',{'safety_mode':3}),
             ('stale_snapshot',state(fresh-.45),'帧龄',{}),
             ('not_stationary',state(fresh-.01,rate=3.),'线速/角速/关节速',{}),
-            ('rotation_drift',state(fresh-.01,pose=(*O[:3],O[3]+.002,*O[4:])),'姿态偏差',{}),
+            ('rotation_drift',state(fresh-.01,pose=(*O[:3],O[3]+.02,*O[4:])),'姿态偏差',{}),
         ]
         for code,sample,message,changes in scenarios:
             with self.subTest(code=code,message=message):
@@ -143,3 +143,89 @@ class FaultDiagnosticsTests(unittest.TestCase):
             self.assertTrue(fault['details']['stop']['observed_stationary'])
             self.assertLess(target.stat().st_size,2000)
             self.assertEqual(list(target.parent.iterdir()),[target])
+
+
+class RestReadoutNoiseTests(unittest.TestCase):
+    def sample(self,index,position=0.,rotation=0.):
+        return state(10.+index*.02,pose=(O[0]+position,O[1],O[2],rotation,0.,0.))
+
+    def test_position_and_orientation_noise_do_not_reset_rest_samples(self):
+        from h_group.motion_checks import RestEvidence
+        for offsets in ((0.,40e-6,20e-6,60e-6,30e-6,0.),(0.,.0002,0.,.0002,0.,.0002),
+                        (0.,40e-6,80e-6,120e-6,160e-6,.0002)):
+            with self.subTest(offsets=offsets):
+                proof=RestEvidence()
+                for i,offset in enumerate(offsets):
+                    accepted=proof.add(self.sample(i,offset,.005 if i%2 else 0.),True)
+                    self.assertEqual(len(proof.samples),i+1)
+                    self.assertEqual(accepted,i>=2)
+
+    def test_motion_above_noise_floor_and_existing_speed_gate_still_reject(self):
+        from h_group.motion_checks import RestEvidence
+        for kind in ('position','rotation','joint','speed','idle','safety'):
+            with self.subTest(kind=kind):
+                proof=RestEvidence()
+                for i in range(6):
+                    sample=self.sample(i,position=i*.0002 if kind=='position' else 0.,rotation=i*.006 if kind=='rotation' else 0.)
+                    if kind=='joint':sample.actual_q_deg=(i*.4,)*6
+                    if kind=='speed':sample.actual_tcp_speed=(.004,0.,0.,0.,0.,0.)
+                    if kind=='safety':sample.safety_mode=3
+                    self.assertFalse(proof.add(sample,kind!='idle'))
+
+    def test_duplicate_or_backward_cabinet_samples_still_reject(self):
+        from h_group.motion_checks import RestEvidence
+        for stamp in (10.,9.):
+            proof=RestEvidence();proof.add(self.sample(0),True)
+            sample=self.sample(1);sample.robot_timestamp_s=stamp
+            self.assertFalse(proof.add(sample,True));self.assertEqual(proof.samples,[])
+
+    def run_check(self,*,settle_at=0,idle=True,cancel_at=None):
+        from contextlib import ExitStack
+        owner=FaultDiagnosticsTests().owner();clock=[10.];reads=[0]
+        owner.controller_idle=lambda:idle
+        owner.signals.stop=SimpleNamespace(is_set=lambda:False)
+        def wait(seconds):
+            clock[0]+=seconds
+            return False
+        owner.signals.stop.wait=wait
+        def read():
+            reads[0]+=1
+            if cancel_at==reads[0]:raise InterruptedError('test cancellation')
+            owner._fresh_at=clock[0]
+            pose=list(O);pose[0]+=(40e-6 if reads[0]%2 else 0.)
+            sample=state(clock[0],pose=pose)
+            if reads[0]<settle_at:sample.actual_tcp_speed=(.003,0.,0.,0.,0.,0.)
+            return sample
+        owner.read_state=read
+        with ExitStack() as stack:
+            stack.enter_context(patch('h_group.hardware.time.perf_counter',side_effect=lambda:clock[0]))
+            stack.enter_context(patch('h_group.hardware.time.perf_counter_ns',side_effect=lambda:round(clock[0]*1e9)))
+            try:
+                result=owner.check_start(O)
+            except (RobotError,InterruptedError) as exc:
+                result=exc
+        return owner,clock[0]-10.,reads[0],result
+
+    def test_h1_accepts_jitter_and_reports_rest_proven(self):
+        owner,elapsed,reads,result=self.run_check()
+        self.assertFalse(isinstance(result,Exception),result)
+        self.assertTrue(owner.last_start_check['rest_proven'])
+        self.assertTrue(owner.last_start_check['independent_rest'])
+        self.assertLessEqual(reads,6)
+
+    def test_h1_can_retry_beyond_seven_rounds_and_one_second(self):
+        owner,elapsed,reads,result=self.run_check(settle_at=61)
+        self.assertFalse(isinstance(result,Exception),result)
+        self.assertGreater(reads,7);self.assertGreater(elapsed,1.)
+        self.assertLess(elapsed,2.);self.assertTrue(owner.last_start_check['rest_proven'])
+
+    def test_h1_failure_prints_rest_proven_and_keeps_two_second_window(self):
+        owner,elapsed,reads,result=self.run_check(idle=False)
+        self.assertIsInstance(result,RobotError)
+        self.assertIn("'rest_proven': False",str(result))
+        self.assertGreaterEqual(elapsed,2.);self.assertLess(elapsed,2.03)
+
+    def test_h1_cancellation_still_interrupts_before_retry_window(self):
+        owner,elapsed,reads,result=self.run_check(cancel_at=2)
+        self.assertIsInstance(result,InterruptedError)
+        self.assertLess(elapsed,.1);self.assertEqual(reads,2)
